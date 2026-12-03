@@ -1,0 +1,25 @@
+.batch-table__row{ class: [!tag.requires_review? && !tag.usable? && 'batch-table__row--muted'] }
+  .batch-table__row__content.batch-table__row__content--padded.pending-account.admin-row-with-status
+    .pending-account__header.admin-row-with-status__content
+      %strong
+        = link_to tag.formatted_name, admin_tag_path(tag.id)
+
+      %br/
+
+      - if tag.usable?
+        = t('admin.tags.moderation.usable')
+      - else
+        = t('admin.tags.moderation.not_usable')
+
+      ·
+      - if tag.trendable?
+        = t('admin.tags.moderation.trendable')
+      - else
+        = t('admin.tags.moderation.not_trendable')
+
+    - if tag.requested_review?
+      %span.information-badge.reject
+        = t('admin.tags.moderation.review_requested')
+    - elsif tag.requires_review?
+      %span.information-badge.limit
+        = t('admin.tags.moderation.pending_review')

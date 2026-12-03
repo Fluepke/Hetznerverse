@@ -1,0 +1,10 @@
+- content_for :page_title, t('about.title')
+
+- content_for :header_tags do
+  - preview_site_name = '"Self-hosted" on hetzner.com'
+  - preview_title = 'The Hetznerverse'
+  - description = 'Centralized social media. Come join our gated community today!'
+  - preview_url = about_url(join: '1') if params[:join] == '1'
+  = render partial: 'shared/og', locals: { preview_site_name:, preview_title:, description:, preview_url: }
+
+= render partial: 'shared/web_app'

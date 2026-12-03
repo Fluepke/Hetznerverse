@@ -1,0 +1,7 @@
+[Unit]
+Description=Refresh Hetzner signup prefixes from RIPE RIS
+After=network-online.target nginx.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/update-hetzner-signup-prefixes
