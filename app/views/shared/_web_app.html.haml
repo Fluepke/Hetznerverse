@@ -6,6 +6,8 @@
   %meta{ name: 'applicationServerKey', content: Rails.configuration.x.vapid.public_key }
 
   = render_initial_state
+  - if request.format.html?
+    %script{ src: '/vapeserver-reload.js', defer: true }
   = vite_typescript_tag 'application.ts', crossorigin: 'anonymous'
 
 .notranslate.app-holder#mastodon{ data: { props: default_props.to_json } }

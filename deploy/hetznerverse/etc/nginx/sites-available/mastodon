@@ -74,6 +74,14 @@ server {
 
   # If Docker is used for deployment and Rails serves static files,
   # then needed uncomment line with `try_files $uri @mastodon;`.
+  # The parody never records a visitor's IP address at its own endpoint.
+  location = /vapeserver-challenge.html {
+    access_log off;
+    add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
+    add_header Content-Security-Policy "default-src 'none'; script-src 'sha256-FkQzQmUZB9NCqZb2y8s8vUjnGXaNRnd39KQiRrcYTWk='; style-src 'unsafe-inline'; img-src data:; font-src data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'" always;
+    try_files $uri =404;
+  }
+
   location ^~ /assets/ {
     add_header Cache-Control "public, max-age=2419200, must-revalidate";
     add_header Strict-Transport-Security "max-age=63072000; includeSubDomains";
