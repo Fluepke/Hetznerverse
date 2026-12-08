@@ -1,5 +1,6 @@
 import PropTypes from 'prop-types';
 
+import { lruMemoize } from '@reduxjs/toolkit';
 import ImmutablePropTypes from 'react-immutable-proptypes';
 import { ImmutablePureComponent } from 'react-immutable-pure-component';
 
@@ -53,47 +54,38 @@ export default class StatusList extends ImmutablePureComponent {
     this.node = c;
   };
 
-  render () {
-    const { statusIds, featuredStatusIds, onLoadMore, timelineId, statusProps, ...other }  = this.props;
-    const { isLoading, isPartial } = other;
+  getStatuses = lruMemoize((statusIds, featuredStatusIds, timelineId, scrollKey, withCounters, statusProps, onLoadMore, gapLoading) => {
+    let scrollableContent = statusIds.map((statusId, index) => {
+      switch(statusId) {
+      case TIMELINE_SUGGESTIONS:
+        return (
+          <InlineFollowSuggestions key={TIMELINE_SUGGESTIONS} />
+        );
+      case TIMELINE_GAP:
+        return (
+          <LoadGap
+            key={'gap:' + statusIds.get(index + 1)}
+            disabled={gapLoading}
+            param={index > 0 ? statusIds.get(index - 1) : null}
+            onClick={onLoadMore}
+          />
+        );
+      default:
+        return (
+          <Status
+            key={statusId}
+            id={statusId}
+            contextType={timelineId}
+            scrollKey={scrollKey}
+            showThread
+            withCounters={withCounters}
+            {...statusProps}
+          />
+        );
+      }
+    });
 
-    if (isPartial) {
-      return <RegenerationIndicator />;
-    }
-
-    let scrollableContent = (isLoading || statusIds.size > 0) ? (
-      statusIds.map((statusId, index) => {
-        switch(statusId) {
-        case TIMELINE_SUGGESTIONS:
-          return (
-            <InlineFollowSuggestions key={TIMELINE_SUGGESTIONS} />
-          );
-        case TIMELINE_GAP:
-          return (
-            <LoadGap
-              key={'gap:' + statusIds.get(index + 1)}
-              disabled={isLoading}
-              param={index > 0 ? statusIds.get(index - 1) : null}
-              onClick={onLoadMore}
-            />
-          );
-        default:
-          return (
-            <Status
-              key={statusId}
-              id={statusId}
-              contextType={timelineId}
-              scrollKey={this.props.scrollKey}
-              showThread
-              withCounters={this.props.withCounters}
-              {...statusProps}
-            />
-          );
-        }
-      })
-    ) : null;
-
-    if (scrollableContent && featuredStatusIds) {
+    if (featuredStatusIds) {
       scrollableContent = featuredStatusIds.map(statusId => {
         if (statusId === TIMELINE_PINNED_VIEW_ALL) {
           return <PinnedShowAllButton key={TIMELINE_PINNED_VIEW_ALL} />
@@ -105,14 +97,37 @@ export default class StatusList extends ImmutablePureComponent {
             featured
             contextType={timelineId}
             showThread
-            withCounters={this.props.withCounters}
+            withCounters={withCounters}
             {...statusProps} />
         );
       }).concat(scrollableContent);
     }
 
+    return scrollableContent;
+  });
+
+  render () {
+    const { statusIds, featuredStatusIds, onLoadMore, timelineId, statusProps, ...other } = this.props;
+    const { isLoading, isPartial, scrollKey, withCounters } = other;
+
+    if (isPartial) {
+      return <RegenerationIndicator />;
+    }
+
+    const showLoading = isLoading && statusIds.size === 0;
+    const scrollableContent = statusIds.size > 0 ? this.getStatuses(
+      statusIds,
+      featuredStatusIds,
+      timelineId,
+      scrollKey,
+      withCounters,
+      statusProps,
+      onLoadMore,
+      Boolean(isLoading && statusIds.includes(TIMELINE_GAP)),
+    ) : null;
+
     return (
-      <ScrollableList {...other} showLoading={isLoading && statusIds.size === 0} onLoadMore={onLoadMore && this.handleLoadOlder} ref={this.setRef}>
+      <ScrollableList {...other} showLoading={showLoading} onLoadMore={onLoadMore && this.handleLoadOlder} ref={this.setRef}>
         {scrollableContent}
       </ScrollableList>
     );

@@ -3,6 +3,7 @@ import { Children, cloneElement, PureComponent } from 'react';
 
 import { useLocation } from 'react-router-dom';
 
+import { lruMemoize } from '@reduxjs/toolkit';
 import { List as ImmutableList } from 'immutable';
 import { connect } from 'react-redux';
 
@@ -276,10 +277,32 @@ class ScrollableList extends PureComponent {
     this.props.onLoadPending();
   };
 
+  getArticles = lruMemoize((children, scrollKey, trackScroll, cachedMediaWidth) => {
+    const listLength = Children.count(children);
+    return Children.map(children, (child, index) => (
+      <IOArticleContainerWrapper
+        key={child.key}
+        id={child.key}
+        index={index}
+        listLength={listLength}
+        intersectionObserverWrapper={this.intersectionObserverWrapper}
+        trackScroll={trackScroll}
+        scrollKey={scrollKey}
+      >
+        {cloneElement(child, {
+          getScrollPosition: this.getScrollPosition,
+          updateScrollBottom: this.updateScrollBottom,
+          cachedMediaWidth,
+          cacheMediaWidth: this.cacheMediaWidth,
+        })}
+      </IOArticleContainerWrapper>
+    ));
+  });
+
   render () {
     const { children, scrollKey, className, trackScroll, showLoading, isLoading, hasMore, numPending, prepend, alwaysPrepend, append, footer, emptyMessage, onLoadMore, noSnippet } = this.props;
-    const { fullscreen } = this.state;
-    const childrenCount = Children.count(children);
+    const { fullscreen, cachedMediaWidth } = this.state;
+    const articles = showLoading ? null : this.getArticles(children, scrollKey, trackScroll, cachedMediaWidth);
 
     const loadMore     = (hasMore && onLoadMore) ? <LoadMore visible={!isLoading} onClick={this.handleLoadMore} /> : null;
     const loadPending  = (numPending > 0) ? <LoadPending count={numPending} onClick={this.handleLoadPending} /> : null;
@@ -295,7 +318,7 @@ class ScrollableList extends PureComponent {
           {footer}
         </Scrollable>
       );
-    } else if (isLoading || childrenCount > 0 || numPending > 0 || hasMore || !emptyMessage) {
+    } else if (isLoading || articles?.length > 0 || numPending > 0 || hasMore || !emptyMessage) {
       scrollableArea = (
         <Scrollable fullscreen={fullscreen} ref={this.setRef} data-nosnippet={noSnippet}>
           {prepend}
@@ -303,24 +326,7 @@ class ScrollableList extends PureComponent {
           <ItemList ref={this.setListRef} className={className}>
             {loadPending}
 
-            {Children.map(this.props.children, (child, index) => (
-              <IOArticleContainerWrapper
-                key={child.key}
-                id={child.key}
-                index={index}
-                listLength={childrenCount}
-                intersectionObserverWrapper={this.intersectionObserverWrapper}
-                trackScroll={trackScroll}
-                scrollKey={scrollKey}
-              >
-                {cloneElement(child, {
-                  getScrollPosition: this.getScrollPosition,
-                  updateScrollBottom: this.updateScrollBottom,
-                  cachedMediaWidth: this.state.cachedMediaWidth,
-                  cacheMediaWidth: this.cacheMediaWidth,
-                })}
-              </IOArticleContainerWrapper>
-            ))}
+            {articles}
 
             {loadMore}
 
