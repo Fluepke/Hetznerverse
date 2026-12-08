@@ -20,6 +20,23 @@ import { autoPlayGif, displayMedia, useBlurhash } from '../initial_state';
 import { IconButton } from './button';
 import { EyeSlashIcon } from '@phosphor-icons/react';
 
+const supportsAutoSizes = (() => {
+  if (typeof document === 'undefined' || !document.body) return false;
+
+  const image = document.createElement('img');
+  if (!('loading' in image)) return false;
+
+  // Browsers implementing automatic sizes add size containment to the image.
+  image.loading = 'lazy';
+  image.hidden = true;
+  document.body.append(image);
+  const before = getComputedStyle(image).contain;
+  image.sizes = 'auto';
+  const supported = before !== 'size' && getComputedStyle(image).contain === 'size';
+  image.remove();
+  return supported;
+})();
+
 class Item extends PureComponent {
 
   static propTypes = {
@@ -31,6 +48,7 @@ class Item extends PureComponent {
     onClick: PropTypes.func.isRequired,
     displayWidth: PropTypes.number,
     lazyLoad: PropTypes.bool,
+    autoSizes: PropTypes.bool,
     visible: PropTypes.bool.isRequired,
     autoplay: PropTypes.bool,
   };
@@ -111,7 +129,7 @@ class Item extends PureComponent {
   };
 
   render () {
-    const { attachment, lang, index, size, standalone, displayWidth, visible, lazyLoad } = this.props;
+    const { attachment, lang, index, size, standalone, displayWidth, visible, lazyLoad, autoSizes } = this.props;
 
     let badges = [], thumbnail;
 
@@ -151,7 +169,11 @@ class Item extends PureComponent {
       const hasSize = typeof originalWidth === 'number' && typeof previewWidth === 'number';
 
       const srcSet = hasSize ? `${originalUrl} ${originalWidth}w, ${previewUrl} ${previewWidth}w` : null;
-      const sizes  = hasSize && (displayWidth > 0) ? `${displayWidth * (width / 100)}px` : null;
+      let sizes;
+      if (hasSize) {
+        if (autoSizes) sizes = 'auto';
+        else if (displayWidth > 0) sizes = `${displayWidth * (width / 100)}px`;
+      }
 
       const focusX = attachment.getIn(['meta', 'focus', 'x']) || 0;
       const focusY = attachment.getIn(['meta', 'focus', 'y']) || 0;
@@ -261,14 +283,16 @@ class MediaGallery extends PureComponent {
   };
 
   componentDidMount () {
-    window.addEventListener('resize', this.handleResize, { passive: true });
+    this.updateWidthTracking();
   }
 
   componentWillUnmount () {
     window.removeEventListener('resize', this.handleResize);
+    this.handleResize.cancel();
   }
 
   componentDidUpdate (prevProps) {
+    this.updateWidthTracking();
     if (!is(prevProps.media, this.props.media) && this.props.visible === undefined) {
       this.setState({ visible: displayMedia !== 'hide_all' && !this.props.sensitive || displayMedia === 'show_all' });
     } else if (!is(prevProps.visible, this.props.visible) && this.props.visible !== undefined) {
@@ -299,11 +323,23 @@ class MediaGallery extends PureComponent {
 
   handleRef = c => {
     this.node = c;
-
-    if (this.node) {
-      this._setDimensions();
-    }
   };
+
+  measuringWidth = false;
+
+  updateWidthTracking () {
+    const measureWidth = !this.props.lazyLoad || !supportsAutoSizes || Boolean(this.props.cacheWidth);
+    if (measureWidth === this.measuringWidth) return;
+    this.measuringWidth = measureWidth;
+
+    if (measureWidth) {
+      window.addEventListener('resize', this.handleResize, { passive: true });
+      this._setDimensions();
+    } else {
+      window.removeEventListener('resize', this.handleResize);
+      this.handleResize.cancel();
+    }
+  }
 
   _setDimensions () {
     const width = this.node.offsetWidth;
@@ -327,6 +363,7 @@ class MediaGallery extends PureComponent {
     const { media, lang, sensitive, defaultWidth, autoplay, matchedFilters, showSpoilerButton, lazyLoad } = this.props;
     const { visible } = this.state;
     const width = this.state.width || defaultWidth;
+    const autoSizes = lazyLoad && supportsAutoSizes;
 
     let children;
 
@@ -342,9 +379,9 @@ class MediaGallery extends PureComponent {
     const uncached = media.every(attachment => attachment.get('type') === 'unknown');
 
     if (this.isFullSizeEligible()) {
-      children = <Item standalone autoplay={autoplay} onClick={this.handleClick} attachment={media.get(0)} lang={lang} displayWidth={width} visible={visible} lazyLoad={lazyLoad} />;
+      children = <Item standalone autoplay={autoplay} onClick={this.handleClick} attachment={media.get(0)} lang={lang} displayWidth={width} visible={visible} lazyLoad={lazyLoad} autoSizes={autoSizes} />;
     } else {
-      children = media.map((attachment, i) => <Item key={attachment.get('id')} autoplay={autoplay} onClick={this.handleClick} attachment={attachment} index={i} lang={lang} size={size} displayWidth={width} visible={visible || uncached} lazyLoad={lazyLoad} />);
+      children = media.map((attachment, i) => <Item key={attachment.get('id')} autoplay={autoplay} onClick={this.handleClick} attachment={attachment} index={i} lang={lang} size={size} displayWidth={width} visible={visible || uncached} lazyLoad={lazyLoad} autoSizes={autoSizes} />);
     }
 
     return (
