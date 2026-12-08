@@ -416,6 +416,31 @@ const screenReaderMessages = defineMessages({
 });
 
 const domParser = new DOMParser();
+const screenReaderContentCache = new Map<string, string>();
+const screenReaderContentCacheLimit = 512;
+
+function getScreenReaderContent(html: string) {
+  const cached = screenReaderContentCache.get(html);
+  if (cached !== undefined) return cached;
+
+  let content = '';
+  const paragraphs = domParser
+    .parseFromString(html, 'text/html')
+    .querySelectorAll('p');
+  for (const paragraph of paragraphs) {
+    const text = paragraph.textContent.trim();
+    if (text) content += ` ${text}`;
+  }
+
+  // Bound memory use for tabs that stay open as the timeline grows.
+  if (screenReaderContentCache.size === screenReaderContentCacheLimit) {
+    const oldest = screenReaderContentCache.keys().next();
+    if (!oldest.done) screenReaderContentCache.delete(oldest.value);
+  }
+  screenReaderContentCache.set(html, content);
+  return content;
+}
+
 export function useTextForScreenReader({
   statusId,
   reblogAcct,
@@ -435,18 +460,9 @@ export function useTextForScreenReader({
 
     const spoilerText = status.translation?.spoiler_text ?? status.spoiler_text;
     const contentHtml = status.translation?.contentHtml ?? status.contentHtml;
-    let contentText = spoilerText;
-    if (!status.hidden) {
-      contentText = '';
-      for (const paragraph of domParser
-        .parseFromString(contentHtml, 'text/html')
-        .querySelectorAll('p')) {
-        const text = paragraph.textContent.trim();
-        if (text) {
-          contentText += ` ${text}`;
-        }
-      }
-    }
+    const contentText = status.hidden
+      ? spoilerText
+      : getScreenReaderContent(contentHtml);
 
     const values = [
       isQuote ? intl.formatMessage(screenReaderMessages.quote_noun) : undefined,

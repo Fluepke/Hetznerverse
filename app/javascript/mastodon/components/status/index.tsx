@@ -96,14 +96,14 @@ export const Status = memo(function Status({
 
   // Display
   const screenReaderText = useTextForScreenReader({
-    statusId,
+    statusId: hidden ? undefined : statusId,
     reblogAcct: parent?.account.acct,
     isQuote: isQuotedPost,
   });
   const { statusContent, hashtagsInBar = [] } = useMemo(
     (): Partial<ReturnType<typeof computeHashtagBarForStatus>> =>
-      status ? computeHashtagBarForStatus(status) : {},
-    [status],
+      status && !hidden ? computeHashtagBarForStatus(status) : {},
+    [hidden, status],
   );
   const contentWrapperId = useId();
 
