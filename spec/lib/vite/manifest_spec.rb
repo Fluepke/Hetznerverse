@@ -64,6 +64,25 @@ RSpec.describe Vite::Manifest do
         expect(stylesheets).to eq(%w(assets/dep-1-1.css assets/dep-1.css assets/dep-2.css assets/main.css assets/unlisted.css))
       end
 
+      context 'when chunks import each other' do
+        before do
+          manifest = JSON.load_file(manifest_path)
+          manifest['_dep-1-2.js']['imports'] = ['_dep-1.js', 'entrypoints/application.ts']
+          allow(JSON).to receive(:load_file).and_call_original
+          allow(JSON).to receive(:load_file).with(manifest_path).and_return(manifest)
+        end
+
+        it 'omits the entrypoint from its own imports and resolves each chunk once' do
+          expect(subject.imports_for(entry).pluck(:file)).to eq(%w(no-deps.js dep-1-1.js dep-1-2.js dep-1.js dep-2.js))
+          expect(subject.stylesheets_for(entry).pluck(:file)).to eq(%w(assets/dep-1-1.css assets/dep-1.css assets/dep-2.css assets/main.css assets/unlisted.css))
+        end
+
+        it 'includes the full dependency closure for a second entrypoint' do
+          admin = subject.fetch('entrypoints/admin.ts')
+          expect(subject.imports_for(admin).pluck(:file)).to eq(%w(no-deps.js dep-1-1.js dep-2.js application.js dep-1-2.js dep-1.js dep-3.js))
+        end
+      end
+
       context 'when another entrypoint has the same dependencies' do
         let(:entry) { subject.fetch('entrypoints/admin.ts') }
 

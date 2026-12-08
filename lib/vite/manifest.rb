@@ -137,20 +137,22 @@ module Vite
     end
 
     def resolve_relations(manifest, raw)
-      # NOTE: By using Set we make sure we add each asset only once
       imports = Set.new
       stylesheets = Set.new
+      visited = Set[raw['file']]
 
+      collect_relations(manifest, raw, visited, imports, stylesheets)
+
+      [imports, stylesheets]
+    end
+
+    def collect_relations(manifest, raw, visited, imports, stylesheets)
       raw['imports']&.each do |import|
         raw_import = manifest[import]
-        next unless raw_import
+        next unless raw_import && visited.add?(raw_import['file'])
 
-        id, deps = lookup(file: raw_import['file'], integrity: raw_import['integrity']) do
-          resolve_relations(manifest, raw_import)
-        end
-
-        imports.merge(deps[0])
-        stylesheets.merge(deps[1])
+        id = lookup(file: raw_import['file'], integrity: raw_import['integrity'])
+        collect_relations(manifest, raw_import, visited, imports, stylesheets)
         imports.add id
       end
 
@@ -163,26 +165,16 @@ module Vite
         # but without the integrity field
         raw_style = { 'file' => stylesheet } if raw_style.nil?
 
-        id, = lookup(file: raw_style['file'], integrity: raw_style['integrity'])
+        id = lookup(file: raw_style['file'], integrity: raw_style['integrity'])
         stylesheets.add id
       end
-
-      [imports, stylesheets]
     end
 
-    # Lookup in the internal cache if an entry has been processed
-    # If not, yield and save the result of the block as the entry deps
     def lookup(file:, integrity:)
-      id, deps = @lookup[file] || []
-
-      if id.nil?
+      @lookup[file] ||= begin
         @pool << Asset.new(file, integrity)
-        id = @pool.size - 1 # last ID
-        deps = yield if block_given?
-        @lookup[file] = [id, deps]
+        @pool.size - 1
       end
-
-      [id, deps]
     end
 
     def find_entries(ids)
