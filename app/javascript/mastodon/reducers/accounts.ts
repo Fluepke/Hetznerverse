@@ -7,6 +7,7 @@ import {
   revealAccount,
 } from 'mastodon/actions/accounts_typed';
 import { importAccounts } from 'mastodon/actions/importer/accounts';
+import { importStatusEntities } from 'mastodon/actions/importer/status_entities';
 import type { ApiAccountJSON } from 'mastodon/api_types/accounts';
 import { me } from 'mastodon/initial_state';
 import type { Account } from 'mastodon/models/account';
@@ -55,7 +56,7 @@ export const accountsReducer: Reducer<typeof initialState> = (
 ) => {
   if (revealAccount.match(action))
     return state.setIn([action.payload.id, 'hidden'], false);
-  else if (importAccounts.match(action))
+  else if (importAccounts.match(action) || importStatusEntities.match(action))
     return normalizeAccounts(state, action.payload.accounts);
   else if (
     followAccountSuccess.match(action) &&

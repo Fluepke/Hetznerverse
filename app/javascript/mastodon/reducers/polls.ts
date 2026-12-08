@@ -1,6 +1,7 @@
 import type { Reducer } from '@reduxjs/toolkit';
 
 import { importPolls } from 'mastodon/actions/importer/polls';
+import { importStatusEntities } from 'mastodon/actions/importer/status_entities';
 import { createPollOptionTranslationFromServerJSON } from 'mastodon/models/poll';
 import type { Poll } from 'mastodon/models/poll';
 
@@ -37,7 +38,7 @@ export const pollsReducer: Reducer<PollsState> = (
   draft = initialState,
   action,
 ) => {
-  if (importPolls.match(action)) {
+  if (importPolls.match(action) || importStatusEntities.match(action)) {
     action.payload.polls.forEach((poll) => {
       draft[poll.id] = poll;
     });

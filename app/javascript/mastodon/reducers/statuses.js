@@ -2,8 +2,9 @@ import { Map as ImmutableMap, fromJS } from 'immutable';
 
 import { timelineDelete } from 'mastodon/actions/timelines_typed';
 
-import { STATUS_IMPORT, STATUSES_IMPORT } from '../actions/importer';
+import { STATUS_IMPORT } from '../actions/importer';
 import { normalizeStatusTranslation } from '../actions/importer/normalizer';
+import { importStatusEntities } from '../actions/importer/status_entities';
 import {
   FAVOURITE_REQUEST,
   FAVOURITE_FAIL,
@@ -105,8 +106,8 @@ export default function statuses(state = initialState, action) {
   }
   case STATUS_IMPORT:
     return importStatus(state, action.status);
-  case STATUSES_IMPORT:
-    return importStatuses(state, action.statuses);
+  case importStatusEntities.type:
+    return importStatuses(state, action.payload.statuses);
   case FAVOURITE_REQUEST:
     return state.setIn([action.status.get('id'), 'favourited'], true);
   case FAVOURITE_FAIL:

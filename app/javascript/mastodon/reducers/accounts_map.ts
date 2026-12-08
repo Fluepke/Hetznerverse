@@ -1,10 +1,11 @@
-import { createReducer } from '@reduxjs/toolkit';
+import { createReducer, isAnyOf } from '@reduxjs/toolkit';
 import type { UnknownAction } from '@reduxjs/toolkit';
 
 import type { AxiosError } from 'axios';
 
 import { ACCOUNT_LOOKUP_FAIL } from 'mastodon/actions/accounts';
 import { importAccounts } from 'mastodon/actions/importer/accounts';
+import { importStatusEntities } from 'mastodon/actions/importer/status_entities';
 import { domain } from 'mastodon/initial_state';
 
 interface AccountLookupFailAction extends UnknownAction {
@@ -21,11 +22,14 @@ const initialState: Record<string, string | null> = {};
 
 export const accountsMapReducer = createReducer(initialState, (builder) => {
   builder
-    .addCase(importAccounts, (state, action) => {
-      action.payload.accounts.forEach((account) => {
-        state[normalizeForLookup(account.acct)] = account.id;
-      });
-    })
+    .addMatcher(
+      isAnyOf(importAccounts, importStatusEntities),
+      (state, action) => {
+        action.payload.accounts.forEach((account) => {
+          state[normalizeForLookup(account.acct)] = account.id;
+        });
+      },
+    )
     .addMatcher(
       (action: UnknownAction): action is AccountLookupFailAction =>
         action.type === ACCOUNT_LOOKUP_FAIL,
