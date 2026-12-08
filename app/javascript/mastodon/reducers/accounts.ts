@@ -1,6 +1,8 @@
 import type { Reducer } from '@reduxjs/toolkit';
 import { Map as ImmutableMap } from 'immutable';
 
+import { isEqual } from 'lodash';
+
 import {
   followAccountSuccess,
   unfollowAccountSuccess,
@@ -14,31 +16,27 @@ import type { Account } from 'mastodon/models/account';
 import { createAccountFromServerJSON } from 'mastodon/models/account';
 
 const initialState = ImmutableMap<string, Account>();
-
-const normalizeAccount = (
-  state: typeof initialState,
-  account: ApiAccountJSON,
-) => {
-  const previous = state.get(account.id);
-  return state.set(
-    account.id,
-    createAccountFromServerJSON(account, previous).set(
-      'hidden',
-      previous?.hidden === false ? false : account.limited || false,
-    ),
-  );
-};
+// Local changes produce a new record and cannot match an older server snapshot.
+const accountInputs = new WeakMap<Account, ApiAccountJSON>();
 
 const normalizeAccounts = (
   state: typeof initialState,
   accounts: ApiAccountJSON[],
-) => {
-  accounts.forEach((account) => {
-    state = normalizeAccount(state, account);
-  });
+) =>
+  state.withMutations((map) => {
+    for (const account of accounts) {
+      const previous = map.get(account.id);
+      const previousInput = previous && accountInputs.get(previous);
+      if (previousInput && isEqual(previousInput, account)) continue;
 
-  return state;
-};
+      const normalized = createAccountFromServerJSON(account, previous).set(
+        'hidden',
+        previous?.hidden === false ? false : account.limited || false,
+      );
+      accountInputs.set(normalized, account);
+      map.set(account.id, normalized);
+    }
+  });
 
 function getCurrentUser() {
   if (!me)
