@@ -77,7 +77,7 @@ export const Footer: React.FC<{
     [history, status, account, onClose],
   );
 
-  const { reply, like } = useStatusIcons(statusId);
+  const { reply, boost, quote, like } = useStatusIcons(statusId);
 
   if (!status) {
     return null;
@@ -95,7 +95,7 @@ export const Footer: React.FC<{
         counter={reply.counter}
       />
 
-      <StatusReblogButton statusId={statusId}>
+      <StatusReblogButton boost={boost} quote={quote}>
         {status.get('reblogs_count') as number}
       </StatusReblogButton>
 

@@ -69,7 +69,7 @@ export const StatusActionBar: React.FC<StatusActionBarProps> = ({
     }
   }, [contextType, dispatch, statusId, statusUrl]);
 
-  const { reply, like, bookmark } = useStatusIcons(statusId);
+  const { reply, boost, quote, like, bookmark } = useStatusIcons(statusId);
 
   const currentAccountId = useCurrentAccountId();
 
@@ -115,7 +115,7 @@ export const StatusActionBar: React.FC<StatusActionBarProps> = ({
         {withCounters && <AnimatedNumber value={reply.counter ?? 0} />}
       </Button>
 
-      <StatusReblogButton statusId={statusId}>
+      <StatusReblogButton boost={boost} quote={quote}>
         {withCounters && <AnimatedNumber value={status.reblogs_count} />}
       </StatusReblogButton>
 
@@ -165,12 +165,11 @@ export const StatusActionBar: React.FC<StatusActionBarProps> = ({
   );
 };
 
-export const StatusReblogButton: React.FC<{
-  statusId: string;
-  children: React.ReactNode;
-}> = ({ statusId, children }) => {
-  const { boost, quote } = useStatusIcons(statusId);
-
+export const StatusReblogButton: React.FC<
+  Pick<ReturnType<typeof useStatusIcons>, 'boost' | 'quote'> & {
+    children: React.ReactNode;
+  }
+> = ({ boost, quote, children }) => {
   const isBoosted = !!boost.active;
   const [wasBoosted, setWasBoosted] = useState(isBoosted);
   const [boostSpin, setBoostSpin] = useState(false);
