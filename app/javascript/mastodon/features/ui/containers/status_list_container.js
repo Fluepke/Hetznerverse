@@ -1,5 +1,5 @@
 import { createSelector } from '@reduxjs/toolkit';
-import { Map as ImmutableMap, List as ImmutableList, is } from 'immutable';
+import { List as ImmutableList, is } from 'immutable';
 import { connect } from 'react-redux';
 
 import { debounce } from 'lodash';
@@ -7,10 +7,20 @@ import { debounce } from 'lodash';
 import { loadPending } from '@/mastodon/actions/timelines';
 import { isNonStatusId, timelineScroll } from '@/mastodon/actions/timelines_typed';
 import StatusList from '@/mastodon/components/status_list';
-import { FilterBoost, FilterDirect, FilterQuote, FilterReply } from '@/mastodon/reducers/timeline_status_filters';
+import { FilterBoost, FilterQuote, FilterReply } from '@/mastodon/reducers/timeline_status_filters';
+
+const getContentFilterMask = createSelector(
+  [(state, { type }) => state.getIn(['settings', type, 'shows'])],
+  (shows) => {
+    let mask = 0;
+    if (shows?.get('reblog') === false) mask |= FilterBoost;
+    if (shows?.get('reply') === false) mask |= FilterReply;
+    if (shows?.get('quote') === false) mask |= FilterQuote;
+    return mask;
+  },
+);
 
 const makeGetStatusIds = (pending = false) => createSelector([
-  (state, { type }) => state.getIn(['settings', type], ImmutableMap()),
   (state, { type, maxItems }) => {
     const items = state.getIn(['timelines', type, pending ? 'pendingItems' : 'items'], ImmutableList());
 
@@ -20,18 +30,13 @@ const makeGetStatusIds = (pending = false) => createSelector([
 
     return items;
   },
-  (state) => state.get('timelineStatusFilters'),
-  (_, { type }) => type,
-], (columnSettings, statusIds, filters, type) => {
-  if (statusIds.isEmpty() || filters.isEmpty()) return statusIds;
+  getContentFilterMask,
+  (state, { type }) => type === 'home' || type === 'account' ? state.get('timelineStatusFilters').direct : null,
+  (state, props) => getContentFilterMask(state, props) ? state.get('timelineStatusFilters').content : null,
+], (statusIds, mask, direct, content) => {
+  if (!direct?.size && !content?.size) return statusIds;
 
-  let excluded = type === 'home' || type === 'account' ? FilterDirect : 0;
-  if (columnSettings.getIn(['shows', 'reblog']) === false) excluded |= FilterBoost;
-  if (columnSettings.getIn(['shows', 'reply']) === false) excluded |= FilterReply;
-  if (columnSettings.getIn(['shows', 'quote']) === false) excluded |= FilterQuote;
-  if (!excluded) return statusIds;
-
-  return statusIds.filter(id => (filters.get(id, 0) & excluded) === 0);
+  return statusIds.filter(id => !direct?.has(id) && !(content?.get(id, 0) & mask));
 }, { memoizeOptions: { resultEqualityCheck: is } });
 
 const makeMapStateToProps = () => {
