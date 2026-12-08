@@ -277,8 +277,26 @@ class ScrollableList extends PureComponent {
     this.props.onLoadPending();
   };
 
+  getArticleChild = lruMemoize((cachedMediaWidth) => {
+    const clones = new WeakMap();
+    return (child) => {
+      let clone = clones.get(child);
+      if (!clone) {
+        clone = cloneElement(child, {
+          getScrollPosition: this.getScrollPosition,
+          updateScrollBottom: this.updateScrollBottom,
+          cachedMediaWidth,
+          cacheMediaWidth: this.cacheMediaWidth,
+        });
+        clones.set(child, clone);
+      }
+      return clone;
+    };
+  });
+
   getArticles = lruMemoize((children, scrollKey, trackScroll, cachedMediaWidth) => {
     const listLength = Children.count(children);
+    const cloneChild = this.getArticleChild(cachedMediaWidth);
     return Children.map(children, (child, index) => (
       <IOArticleContainerWrapper
         key={child.key}
@@ -289,12 +307,7 @@ class ScrollableList extends PureComponent {
         trackScroll={trackScroll}
         scrollKey={scrollKey}
       >
-        {cloneElement(child, {
-          getScrollPosition: this.getScrollPosition,
-          updateScrollBottom: this.updateScrollBottom,
-          cachedMediaWidth,
-          cacheMediaWidth: this.cacheMediaWidth,
-        })}
+        {cloneChild(child)}
       </IOArticleContainerWrapper>
     ));
   });

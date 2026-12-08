@@ -54,7 +54,30 @@ export default class StatusList extends ImmutablePureComponent {
     this.node = c;
   };
 
+  // A change to the shared post props starts with a fresh element cache.
+  getStatusElementCache = lruMemoize(() => ({ elements: new Map() }));
+
   getStatuses = lruMemoize((statusIds, featuredStatusIds, timelineId, scrollKey, withCounters, statusProps, onLoadMore, gapLoading) => {
+    const cache = this.getStatusElementCache(timelineId, scrollKey, withCounters, statusProps);
+    const elements = new Map();
+    const getStatusElement = (id, featured = false) => {
+      const key = featured ? `f-${id}` : id;
+      const element = cache.elements.get(key) ?? (
+        <Status
+          key={key}
+          id={id}
+          featured={featured || undefined}
+          contextType={timelineId}
+          scrollKey={featured ? undefined : scrollKey}
+          showThread
+          withCounters={withCounters}
+          {...statusProps}
+        />
+      );
+      elements.set(key, element);
+      return element;
+    };
+
     let scrollableContent = statusIds.map((statusId, index) => {
       switch(statusId) {
       case TIMELINE_SUGGESTIONS:
@@ -71,17 +94,7 @@ export default class StatusList extends ImmutablePureComponent {
           />
         );
       default:
-        return (
-          <Status
-            key={statusId}
-            id={statusId}
-            contextType={timelineId}
-            scrollKey={scrollKey}
-            showThread
-            withCounters={withCounters}
-            {...statusProps}
-          />
-        );
+        return getStatusElement(statusId);
       }
     });
 
@@ -90,19 +103,11 @@ export default class StatusList extends ImmutablePureComponent {
         if (statusId === TIMELINE_PINNED_VIEW_ALL) {
           return <PinnedShowAllButton key={TIMELINE_PINNED_VIEW_ALL} />
         }
-        return (
-          <Status
-            key={`f-${statusId}`}
-            id={statusId}
-            featured
-            contextType={timelineId}
-            showThread
-            withCounters={withCounters}
-            {...statusProps} />
-        );
+        return getStatusElement(statusId, true);
       }).concat(scrollableContent);
     }
 
+    cache.elements = elements;
     return scrollableContent;
   });
 
