@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useState } from 'react';
+import { memo, useCallback, useId, useMemo, useState } from 'react';
 
 import classNames from 'classnames';
 
@@ -77,7 +77,7 @@ const selectStatusReblog = createAppSelector(
   },
 );
 
-export const Status: React.FC<StatusProps> = ({
+export const Status = memo(function Status({
   id,
   muted,
   skipPrepend,
@@ -95,7 +95,7 @@ export const Status: React.FC<StatusProps> = ({
   shouldHighlightOnMount,
   variant = contextToVariant(contextType),
   nextId,
-}) => {
+}: StatusProps) {
   // Select data from store
   const { status, parent } = useAppSelector((state) =>
     selectStatusReblog(state, { statusId: id, contextType }),
@@ -288,7 +288,7 @@ export const Status: React.FC<StatusProps> = ({
       </StatusHotkeys>
     </StatusContext.Provider>
   );
-};
+});
 
 interface StatusHotkeysProps {
   children: React.ReactNode;

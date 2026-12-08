@@ -1,5 +1,5 @@
 import { createSelector } from '@reduxjs/toolkit';
-import { Map as ImmutableMap, List as ImmutableList } from 'immutable';
+import { Map as ImmutableMap, List as ImmutableList, is } from 'immutable';
 import { connect } from 'react-redux';
 
 import { debounce } from 'lodash';
@@ -49,7 +49,7 @@ const makeGetStatusIds = (pending = false) => createSelector([
 
     return true;
   });
-});
+}, { memoizeOptions: { resultEqualityCheck: is } });
 
 const makeMapStateToProps = () => {
   const getStatusIds = makeGetStatusIds();

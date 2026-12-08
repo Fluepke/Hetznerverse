@@ -30,9 +30,6 @@ function main() {
       });
     }
 
-    const { initializeEmoji } = await import('./features/emoji/index');
-    await initializeEmoji();
-
     const root = createRoot(mountNode);
     root.render(
       <StrictMode>
@@ -40,6 +37,13 @@ function main() {
       </StrictMode>,
     );
     store.dispatch(setupBrowserNotifications());
+
+    // Emoji data loads asynchronously even after the worker starts.
+    void import('./features/emoji/index')
+      .then(({ initializeEmoji }) => initializeEmoji())
+      .catch((error: unknown) => {
+        console.error('Could not initialize emoji data', error);
+      });
 
     if (
       me &&
