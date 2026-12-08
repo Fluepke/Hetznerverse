@@ -5,7 +5,6 @@ import classNames from 'classnames';
 import type { Merge } from 'type-fest';
 
 import { showStatsInFeed } from '@/mastodon/initial_state';
-import type { ExpandedStatusShape } from '@/mastodon/models/status';
 import { selectStatusLoadingState } from '@/mastodon/selectors/statuses';
 import { createAppSelector, useAppSelector } from '@/mastodon/store';
 
@@ -25,10 +24,10 @@ import { computeHashtagBarForStatus } from './hashtag_utils';
 import { StatusHeader } from './header';
 import {
   StatusContext,
-  useStatusContext,
   useStatusHandlers,
   useTextForScreenReader,
 } from './hooks';
+import type { StatusHandlers } from './hooks';
 import { StatusMeta } from './meta';
 import { StatusPrepend } from './prepend';
 import { StatusQuote } from './quote';
@@ -112,6 +111,7 @@ export const Status = memo(function Status({
   );
 
   // Handlers
+  const statusHandlers = useStatusHandlers({ status, contextType, onOpen });
   const {
     isFiltered,
     showDespiteFilter,
@@ -119,11 +119,7 @@ export const Status = memo(function Status({
     onTranslate,
     onOpenCallback,
     onOpenClick,
-  } = useStatusHandlers({
-    status,
-    contextType,
-    onOpen,
-  });
+  } = statusHandlers;
 
   const [hotkeyHandlers, setHotkeyHandlers] = useState<HotkeyHandlerMap>({});
   const registerHotkey = useCallback(
@@ -138,8 +134,7 @@ export const Status = memo(function Status({
   }
 
   const hotkeysProps = {
-    status,
-    onOpen,
+    statusHandlers,
     muted,
     unfocusable,
     'data-id': id,
@@ -284,29 +279,20 @@ export const Status = memo(function Status({
 
 interface StatusHotkeysProps {
   children: React.ReactNode;
-  status: ExpandedStatusShape;
+  statusHandlers: StatusHandlers;
   handlers: HotkeyHandlerMap;
-  onOpen?: () => void;
   muted?: boolean;
   unfocusable?: boolean;
 }
 
 const StatusHotkeys = ({
   children,
-  status,
-  onOpen,
+  statusHandlers: handlers,
   muted,
   unfocusable,
   handlers: registeredHandlers,
   ...props
 }: StatusHotkeysProps & React.ComponentPropsWithoutRef<'article'>) => {
-  const { contextType } = useStatusContext();
-  const handlers = useStatusHandlers({
-    status,
-    contextType,
-    onOpen,
-  });
-
   if (muted) {
     return <article {...props}>{children}</article>;
   }
