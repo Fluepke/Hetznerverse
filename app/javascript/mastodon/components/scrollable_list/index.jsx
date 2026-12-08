@@ -181,7 +181,7 @@ class ScrollableList extends PureComponent {
     const article = this.listNode?.querySelector(':scope > article[data-id]');
 
     if (article) {
-      return { article, top: article.getBoundingClientRect().top };
+      return { article, top: article.offsetTop, scrollTop: this.getScrollTop() };
     }
 
     return null;
@@ -191,8 +191,9 @@ class ScrollableList extends PureComponent {
     // Measure the change above the posts. Loading pending items can also
     // remove old posts at the bottom, changing the total height independently.
     if (this.listNode && snapshot?.article.parentElement === this.listNode) {
-      const top = snapshot.article.getBoundingClientRect().top;
-      this.setScrollTop(this.getScrollTop() + top - snapshot.top);
+      // Use the pre-update scroll position. The browser may already have
+      // applied its own scroll anchoring by the time React commits.
+      this.setScrollTop(snapshot.scrollTop + snapshot.article.offsetTop - snapshot.top);
     }
   }
 
