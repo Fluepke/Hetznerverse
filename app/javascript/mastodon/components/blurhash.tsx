@@ -4,6 +4,39 @@ import { decode } from 'blurhash';
 
 import { whenMediaNearViewport } from '@/mastodon/utils/media_viewport';
 
+const previewSize = 32;
+const previewCacheLimit = 128; // 512 KiB of pixel data.
+const previewCache = new Map<string, ImageData>();
+
+function getPreview(
+  context: CanvasRenderingContext2D,
+  hash: string,
+  width: number,
+  height: number,
+) {
+  const cacheable = width === previewSize && height === previewSize;
+  const cached = cacheable ? previewCache.get(hash) : undefined;
+  if (cached) {
+    previewCache.delete(hash);
+    previewCache.set(hash, cached);
+    return cached;
+  }
+
+  const pixels = decode(hash, width, height);
+  const imageData = context.createImageData(width, height);
+  imageData.data.set(pixels);
+
+  if (cacheable) {
+    if (previewCache.size === previewCacheLimit) {
+      const oldest = previewCache.keys().next();
+      if (!oldest.done) previewCache.delete(oldest.value);
+    }
+    previewCache.set(hash, imageData);
+  }
+
+  return imageData;
+}
+
 interface Props extends React.HTMLAttributes<HTMLCanvasElement> {
   hash: string;
   width?: number;
@@ -14,7 +47,7 @@ interface Props extends React.HTMLAttributes<HTMLCanvasElement> {
 }
 const Blurhash: React.FC<Props> = ({
   hash,
-  width = 32,
+  width = previewSize,
   height = width,
   dummy = false,
   lazyLoad = false,
@@ -36,13 +69,10 @@ const Blurhash: React.FC<Props> = ({
 
     const draw = () => {
       try {
-        const pixels = decode(hash, width, height);
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
 
-        const imageData = ctx.createImageData(width, height);
-        imageData.data.set(pixels);
-        ctx.putImageData(imageData, 0, 0);
+        ctx.putImageData(getPreview(ctx, hash, width, height), 0, 0);
         hasDrawn.current = true;
       } catch (err) {
         console.error('Blurhash decoding failure', { err, hash });
