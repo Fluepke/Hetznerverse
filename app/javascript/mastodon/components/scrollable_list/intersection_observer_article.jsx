@@ -1,7 +1,6 @@
 import PropTypes from 'prop-types';
 import { cloneElement, Component } from 'react';
 
-import getRectFromEntry from '../../features/ui/util/get_rect_from_entry';
 import scheduleIdleTask from '../../features/ui/util/schedule_idle_task';
 import { Article } from './components';
 
@@ -90,13 +89,19 @@ export default class IntersectionObserverArticle extends Component {
   };
 
   calculateHeight = () => {
-    const { onHeightChange, saveHeightKey, id } = this.props;
-    // save the height of the fully-rendered element (this is expensive
-    // on Chrome, where we need to fall back to getBoundingClientRect)
-    this.height = getRectFromEntry(this.entry).height;
+    if (!this.componentMounted) {
+      return;
+    }
 
-    if (onHeightChange && saveHeightKey) {
-      onHeightChange(saveHeightKey, id, this.height);
+    const { onHeightChange, saveHeightKey, id, cachedHeight } = this.props;
+    // The observer already measured the article. Its position can change
+    // before this idle callback runs, so a second layout read cannot validate it.
+    const { height } = this.entry.boundingClientRect;
+    if (height > 0) {
+      this.height = height;
+      if (onHeightChange && saveHeightKey && height !== cachedHeight) {
+        onHeightChange(saveHeightKey, id, height);
+      }
     }
   };
 
