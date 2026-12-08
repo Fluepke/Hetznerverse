@@ -56,8 +56,8 @@ export default class IntersectionObserverArticle extends Component {
     const height = this.getPlaceholderHeight();
 
     if (height && this.node.style.height !== height) {
+      // Reserve the article's height before React replaces its contents.
       this.node.style.height = height;
-      this.node.getBoundingClientRect();
     }
 
     return null;
