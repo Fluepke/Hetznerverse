@@ -95,7 +95,7 @@ export const Status = memo(function Status({
 
   // Display
   const screenReaderText = useTextForScreenReader({
-    statusId: hidden ? undefined : statusId,
+    status: hidden ? undefined : status,
     reblogAcct: parent?.account.acct,
     isQuote: isQuotedPost,
   });
@@ -107,7 +107,10 @@ export const Status = memo(function Status({
   const contentWrapperId = useId();
 
   const isNextReplyingToMe = useAppSelector(
-    (state) => state.statuses.getIn([nextId, 'in_reply_to_id']) === statusId,
+    (state) =>
+      !hidden &&
+      !!nextId &&
+      state.statuses.getIn([nextId, 'in_reply_to_id']) === statusId,
   );
 
   // Handlers

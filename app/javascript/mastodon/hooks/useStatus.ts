@@ -54,13 +54,13 @@ export function useStatusFetch(
   }: { withAccount?: boolean; withReblog?: boolean; force?: boolean } = {},
 ) {
   const status = useAppSelector((state) =>
-    selectPlainStatus(state, id || null),
+    id ? selectPlainStatus(state, id) : null,
   );
   const account = useAppSelector((state) =>
-    selectPlainAccount(state, status?.account),
+    withAccount && status?.account ? selectPlainAccount(state, status.account) : null,
   );
   const reblog = useAppSelector((state) =>
-    selectPlainStatus(state, status?.reblog),
+    withReblog && status?.reblog ? selectPlainStatus(state, status.reblog) : null,
   );
   const dispatch = useAppDispatch();
 

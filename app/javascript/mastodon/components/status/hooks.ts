@@ -24,7 +24,7 @@ import { openModal } from '@/mastodon/actions/modal';
 import { initMuteModal } from '@/mastodon/actions/mutes';
 import { toggleStatusSpoilers } from '@/mastodon/actions/statuses';
 import { useRelationship } from '@/mastodon/hooks/useRelationship';
-import { useExpandedStatus, useStatus } from '@/mastodon/hooks/useStatus';
+import { useStatus } from '@/mastodon/hooks/useStatus';
 import { useToggle } from '@/mastodon/hooks/useToggle';
 import { useIdentity } from '@/mastodon/identity_context';
 import { quickBoosting } from '@/mastodon/initial_state';
@@ -222,45 +222,34 @@ export function useStatusHandlers({
     }
   }, [history, acct]);
 
-  const immutableMedia = useAppSelector(
-    (state) =>
-      state.statuses.getIn([statusId, 'media_attachments']) as
-        | Immutable.List<MediaAttachment>
-        | undefined,
-  );
   const lang = status?.translation?.language ?? status?.language;
   const onOpenMedia = useCallback(() => {
-    const attachment = immutableMedia?.first();
-    if (!attachment || !statusId) {
-      return;
-    }
+    if (!statusId) return;
 
-    if (attachment.get('type') === 'video') {
-      dispatch(
-        openModal({
-          modalType: 'VIDEO',
-          modalProps: {
-            statusId,
-            media: attachment,
-            lang,
-            options: { startTime: 0 },
-          },
-        }),
-      );
-    } else {
-      dispatch(
-        openModal({
-          modalType: 'MEDIA',
-          modalProps: {
-            statusId,
-            media: immutableMedia,
-            lang,
-            index: 0,
-          },
-        }),
-      );
-    }
-  }, [dispatch, immutableMedia, lang, statusId]);
+    dispatch((dispatch, getState) => {
+      const media = getState().statuses.getIn([statusId, 'media_attachments']) as
+        | Immutable.List<MediaAttachment>
+        | undefined;
+      const attachment = media?.first();
+      if (!attachment) return;
+
+      if (attachment.get('type') === 'video') {
+        dispatch(
+          openModal({
+            modalType: 'VIDEO',
+            modalProps: { statusId, media: attachment, lang, options: { startTime: 0 } },
+          }),
+        );
+      } else {
+        dispatch(
+          openModal({
+            modalType: 'MEDIA',
+            modalProps: { statusId, media, lang, index: 0 },
+          }),
+        );
+      }
+    });
+  }, [dispatch, lang, statusId]);
 
   return useMemo(
     () => ({
@@ -442,16 +431,15 @@ function getScreenReaderContent(html: string) {
 }
 
 export function useTextForScreenReader({
-  statusId,
+  status,
   reblogAcct,
   isQuote = false,
 }: {
-  statusId?: string | null;
+  status?: AccountStatusShape | ExpandedStatusShape | null;
   reblogAcct?: string;
   isQuote?: boolean;
 }) {
   const intl = useIntl();
-  const status = useExpandedStatus(statusId);
   return useMemo(() => {
     if (!status) {
       return '';

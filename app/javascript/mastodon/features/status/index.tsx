@@ -101,7 +101,7 @@ export const StatusPage: React.FC = () => {
   );
   const newReplyIds = useNewReplies({ statusId, descendantIds });
 
-  const screenReaderText = useTextForScreenReader({ statusId });
+  const screenReaderText = useTextForScreenReader({ status });
 
   // Set initial scroll position once the main post and its ancestors have loaded.
   // (If there are no ancestors, there's no need to scroll.)
