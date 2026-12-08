@@ -21,24 +21,15 @@ import {
 import { AnimatedNumber } from '../animated_number';
 import { Button, IconButton, ToggleButton, ToggleIconButton } from '../button';
 import { Icon } from '../icon';
-import {
-  Menu,
-  MenuItem,
-  MenuList,
-  MenuTrigger,
-  LegacyDropdownMenuItems,
-} from '../menu';
+import { Menu, MenuItem, MenuList, MenuTrigger } from '../menu';
 import { Popover } from '../popover';
 
-import {
-  useStatusContext,
-  useStatusIcons,
-  useStatusMenuActions,
-} from './hooks';
+import { useStatusContext, useStatusIcons } from './hooks';
 import {
   StatusLikeBurstActiveIcon,
   StatusLikeBurstIcon,
 } from './like_burst_icon';
+import { StatusMenuItems } from './menu_items';
 import classes from './styles.module.scss';
 
 interface StatusActionBarProps {
@@ -283,13 +274,6 @@ const StatusActionMenu: React.FC<{
   const { contextType } = useStatusContext();
   const dispatch = useAppDispatch();
 
-  const menu = useStatusMenuActions({
-    status,
-    reblogStatus,
-    contextType,
-    withDismiss,
-  });
-
   const { showHint, dismiss } = useQuoteHint({ status });
   const [buttonEle, setButtonEle] = useState<HTMLButtonElement | null>(null);
 
@@ -317,7 +301,12 @@ const StatusActionMenu: React.FC<{
       </MenuTrigger>
 
       <MenuList placement='top-end'>
-        <LegacyDropdownMenuItems items={menu} />
+        <StatusMenuItems
+          status={status}
+          reblogStatus={reblogStatus}
+          contextType={contextType}
+          withDismiss={withDismiss}
+        />
       </MenuList>
 
       {showHint && (

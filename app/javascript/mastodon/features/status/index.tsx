@@ -17,24 +17,20 @@ import {
 } from '@/mastodon/components/column_header';
 import { DisplayNameSimple } from '@/mastodon/components/display_name/simple';
 import { LoadingIndicator } from '@/mastodon/components/loading_indicator';
-import { LegacyDropdownMenuItems } from '@/mastodon/components/menu';
 import {
   FOCUS_TARGET,
   NavigationFocusTarget,
 } from '@/mastodon/components/navigation_focus_target';
 import { Scrollable } from '@/mastodon/components/scrollable_list/components';
 import { Status as Status } from '@/mastodon/components/status';
-import {
-  useStatusMenuActions,
-  useTextForScreenReader,
-} from '@/mastodon/components/status/hooks';
+import { useTextForScreenReader } from '@/mastodon/components/status/hooks';
 import {
   StatusBookmarkActiveIcon,
   StatusBookmarkIcon,
 } from '@/mastodon/components/status/icons';
+import { StatusMenuItems } from '@/mastodon/components/status/menu_items';
 import { ScrollContainer } from '@/mastodon/containers/scroll_container';
 import { useExpandedStatus } from '@/mastodon/hooks/useStatus';
-import type { ExpandedStatusShape } from '@/mastodon/models/status';
 import {
   getAncestorsIds,
   getDescendantsIds,
@@ -235,7 +231,7 @@ export const StatusPage: React.FC = () => {
                 />
               }
             >
-              <StatusMenuItems status={status} />
+              <StatusMenuItems status={status} contextType='detailed' />
             </ColumnSettingsMenu>
           </>
         }
@@ -308,18 +304,6 @@ export const StatusPage: React.FC = () => {
       </Helmet>
     </Column>
   );
-};
-
-const StatusMenuItems: React.FC<{ status: ExpandedStatusShape }> = ({
-  status,
-}) => {
-  const menu = useStatusMenuActions({
-    status,
-    reblogStatus: null, // Boosts are only shown in feeds
-    contextType: 'detailed',
-  });
-
-  return <LegacyDropdownMenuItems items={menu} />;
 };
 
 const StatusRelativeList: React.FC<{
