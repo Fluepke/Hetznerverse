@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import { Children, cloneElement, PureComponent } from 'react';
+import { Children, cloneElement, forwardRef, PureComponent } from 'react';
 
 import { useLocation } from 'react-router-dom';
 
@@ -31,35 +31,11 @@ const mapStateToProps = (state, { scrollKey }) => {
   };
 };
 
-// This component only exists to be able to call useLocation()
-const IOArticleContainerWrapper = ({id, index, setSize, intersectionObserverWrapper, trackScroll, scrollKey, children}) => {
-  const location = useLocation();
-
-  return (<IntersectionObserverArticleContainer
-    id={id}
-    index={index}
-    setSize={setSize}
-    intersectionObserverWrapper={intersectionObserverWrapper}
-    saveHeightKey={trackScroll ? `${location.key}:${scrollKey}` : null}
-  >
-    {children}
-  </IntersectionObserverArticleContainer>);
-};
-
-IOArticleContainerWrapper.propTypes =  {
-  id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
-  index: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
-  setSize: PropTypes.number,
-  scrollKey: PropTypes.string.isRequired,
-  intersectionObserverWrapper: PropTypes.object.isRequired,
-  trackScroll: PropTypes.bool.isRequired,
-  children: PropTypes.node,
-};
-
 class ScrollableList extends PureComponent {
 
   static propTypes = {
     scrollKey: PropTypes.string.isRequired,
+    locationKey: PropTypes.string,
     onLoadMore: PropTypes.func,
     onLoadPending: PropTypes.func,
     onScrollToTop: PropTypes.func,
@@ -294,30 +270,30 @@ class ScrollableList extends PureComponent {
     };
   });
 
-  getArticles = lruMemoize((children, scrollKey, trackScroll, cachedMediaWidth, canPage) => {
+  getArticles = lruMemoize((children, saveHeightKey, cachedMediaWidth, canPage) => {
     // A paginated feed does not know its total until the last page arrives.
     const setSize = canPage ? -1 : Children.count(children);
     const cloneChild = this.getArticleChild(cachedMediaWidth);
     return Children.map(children, (child, index) => (
-      <IOArticleContainerWrapper
+      <IntersectionObserverArticleContainer
         key={child.key}
         id={child.key}
         index={index}
         setSize={setSize}
         intersectionObserverWrapper={this.intersectionObserverWrapper}
-        trackScroll={trackScroll}
-        scrollKey={scrollKey}
+        saveHeightKey={saveHeightKey}
       >
         {cloneChild(child)}
-      </IOArticleContainerWrapper>
+      </IntersectionObserverArticleContainer>
     ));
   });
 
   render () {
-    const { children, scrollKey, className, trackScroll, showLoading, isLoading, hasMore, numPending, prepend, alwaysPrepend, append, footer, emptyMessage, onLoadMore, noSnippet } = this.props;
+    const { children, scrollKey, locationKey, className, trackScroll, showLoading, isLoading, hasMore, numPending, prepend, alwaysPrepend, append, footer, emptyMessage, onLoadMore, noSnippet } = this.props;
     const { fullscreen, cachedMediaWidth } = this.state;
     const canPage = !!(hasMore && onLoadMore);
-    const articles = showLoading ? null : this.getArticles(children, scrollKey, trackScroll, cachedMediaWidth, canPage);
+    const saveHeightKey = trackScroll ? `${locationKey}:${scrollKey}` : null;
+    const articles = showLoading ? null : this.getArticles(children, saveHeightKey, cachedMediaWidth, canPage);
 
     const loadMore     = canPage ? <LoadMore visible={!isLoading} onClick={this.handleLoadMore} /> : null;
     const loadPending  = (numPending > 0) ? <LoadPending count={numPending} onClick={this.handleLoadPending} /> : null;
@@ -378,4 +354,15 @@ class ScrollableList extends PureComponent {
 
 }
 
-export default connect(mapStateToProps, null, null, { forwardRef: true })(ScrollableList);
+const ConnectedScrollableList = connect(mapStateToProps, null, null, { forwardRef: true })(ScrollableList);
+
+/**
+ * @param {Omit<import('react').ComponentPropsWithoutRef<typeof ConnectedScrollableList>, 'locationKey'>} props
+ * @param {import('react').ForwardedRef<ScrollableList>} ref
+ */
+function ScrollableListWithLocation(props, ref) {
+  const { key } = useLocation();
+  return <ConnectedScrollableList {...props} locationKey={key} ref={ref} />;
+}
+
+export default forwardRef(ScrollableListWithLocation);
