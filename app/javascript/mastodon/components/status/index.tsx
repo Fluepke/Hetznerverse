@@ -51,15 +51,7 @@ type StatusProps = Merge<
 >;
 
 const selectStatusReblog = createAppSelector(
-  [
-    (
-      state,
-      {
-        statusId,
-        contextType,
-      }: { statusId?: string | null; contextType?: StatusContextType },
-    ) => selectStatusLoadingState(state, { statusId, contextType }),
-  ],
+  [selectStatusLoadingState],
   ({ status, state }) => {
     if (!status) {
       return { state };
@@ -98,7 +90,7 @@ export const Status = memo(function Status({
 }: StatusProps) {
   // Select data from store
   const { status, parent } = useAppSelector((state) =>
-    selectStatusReblog(state, { statusId: id, contextType }),
+    selectStatusReblog(state, id, contextType),
   );
   const statusId = status?.id;
 

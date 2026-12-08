@@ -122,7 +122,7 @@ export function useStatusHandlers({
   onOpen?: () => void;
 }) {
   const { filterAction } = useAppSelector((state) =>
-    selectStatusFilters(state, { contextType, statusId: status?.id }),
+    selectStatusFilters(state, status?.id, contextType),
   );
   const [showDespiteFilter, { onToggle: onFilterToggle }] = useToggle(false);
 

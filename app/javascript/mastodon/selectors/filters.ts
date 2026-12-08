@@ -1,4 +1,5 @@
 import type { StatusContextType } from '@/mastodon/components/status/types';
+import type { RootState } from '@/mastodon/store';
 import { createAppSelector } from '@/mastodon/store/typed_functions';
 import { toServerSideType } from '@/mastodon/utils/filters';
 
@@ -18,10 +19,10 @@ type Filter = Immutable.Map<string, unknown>;
 // TODO: move to `app/javascript/mastodon/models` and use more globally
 type FilterResult = Immutable.Map<string, unknown>;
 
-export const getFilters = createAppSelector(
+const getFiltersForContext = createAppSelector(
   [
     (state) => state.filters as Immutable.Map<string, Filter>,
-    (_, { contextType }: { contextType?: string }) => contextType,
+    (_, contextType?: string) => contextType,
   ],
   (filters, contextType) => {
     if (!contextType) {
@@ -42,20 +43,29 @@ export const getFilters = createAppSelector(
   },
 );
 
-export const selectPlainFilters = createAppSelector([getFilters], (filters) => {
-  if (!filters) {
-    return null;
-  }
-  return filters.toJS() as unknown as Record<string, FilterShape>;
-});
+export const getFilters = (
+  state: RootState,
+  { contextType }: { contextType?: string },
+) => getFiltersForContext(state, contextType);
+
+export const selectPlainFilters = createAppSelector(
+  [getFiltersForContext],
+  (filters) => {
+    if (!filters) {
+      return null;
+    }
+    return filters.toJS() as unknown as Record<string, FilterShape>;
+  },
+);
 
 export const selectStatusFilters = createAppSelector(
   [
-    (state, { statusId }: { statusId?: string | null }) =>
+    (state, statusId?: string | null) =>
       selectExpandedStatus(state, statusId ?? undefined),
-    selectPlainFilters,
+    (state, _statusId, contextType?: StatusContextType) =>
+      selectPlainFilters(state, contextType),
     (state) => state.meta.get('me') as string | undefined,
-    (_, { contextType }: { contextType?: StatusContextType }) => contextType,
+    (_, _statusId, contextType?: StatusContextType) => contextType,
   ],
   (status, filters, currentAccountId, contextType) => {
     const results: FilterShape[] = [];
@@ -99,7 +109,7 @@ export const selectMediaFilters = createAppSelector(
 export const getStatusHidden = createAppSelector(
   [
     (state, { contextType }: { contextType: StatusContextType }) =>
-      getFilters(state, { contextType }),
+      getFiltersForContext(state, contextType),
     (state, { id }: { id: string }) =>
       state.statuses.getIn([id, 'filtered']) as
         | Immutable.List<FilterResult>
