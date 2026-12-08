@@ -5,7 +5,7 @@ import getRectFromEntry from '../../features/ui/util/get_rect_from_entry';
 import scheduleIdleTask from '../../features/ui/util/schedule_idle_task';
 import { Article } from './components';
 
-const articleProps = ['id', 'index', 'listLength'];
+const articleProps = ['id', 'index', 'setSize'];
 
 export default class IntersectionObserverArticle extends Component {
 
@@ -13,7 +13,7 @@ export default class IntersectionObserverArticle extends Component {
     intersectionObserverWrapper: PropTypes.object.isRequired,
     id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
     index: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
-    listLength: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    setSize: PropTypes.number,
     saveHeightKey: PropTypes.string,
     cachedHeight: PropTypes.number,
     onHeightChange: PropTypes.func,
@@ -124,7 +124,7 @@ export default class IntersectionObserverArticle extends Component {
   }
 
   render () {
-    const { children, id, index, listLength } = this.props;
+    const { children, id, index, setSize } = this.props;
     const height = this.getPlaceholderHeight();
 
     if (height) {
@@ -132,7 +132,7 @@ export default class IntersectionObserverArticle extends Component {
         <Article
           ref={this.handleRef}
           aria-posinset={index + 1}
-          aria-setsize={listLength}
+          aria-setsize={setSize}
           style={{ height, opacity: 0, overflow: 'hidden', overflowAnchor: 'none' }}
           data-id={id}
         >
@@ -142,7 +142,7 @@ export default class IntersectionObserverArticle extends Component {
     }
 
     return (
-      <Article ref={this.handleRef} aria-posinset={index + 1} aria-setsize={listLength} data-id={id}>
+      <Article ref={this.handleRef} aria-posinset={index + 1} aria-setsize={setSize} data-id={id}>
         {children && cloneElement(children, { hidden: false })}
       </Article>
     );

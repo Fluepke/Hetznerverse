@@ -32,13 +32,13 @@ const mapStateToProps = (state, { scrollKey }) => {
 };
 
 // This component only exists to be able to call useLocation()
-const IOArticleContainerWrapper = ({id, index, listLength, intersectionObserverWrapper, trackScroll, scrollKey, children}) => {
+const IOArticleContainerWrapper = ({id, index, setSize, intersectionObserverWrapper, trackScroll, scrollKey, children}) => {
   const location = useLocation();
 
   return (<IntersectionObserverArticleContainer
     id={id}
     index={index}
-    listLength={listLength}
+    setSize={setSize}
     intersectionObserverWrapper={intersectionObserverWrapper}
     saveHeightKey={trackScroll ? `${location.key}:${scrollKey}` : null}
   >
@@ -49,7 +49,7 @@ const IOArticleContainerWrapper = ({id, index, listLength, intersectionObserverW
 IOArticleContainerWrapper.propTypes =  {
   id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
   index: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
-  listLength: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  setSize: PropTypes.number,
   scrollKey: PropTypes.string.isRequired,
   intersectionObserverWrapper: PropTypes.object.isRequired,
   trackScroll: PropTypes.bool.isRequired,
@@ -294,15 +294,16 @@ class ScrollableList extends PureComponent {
     };
   });
 
-  getArticles = lruMemoize((children, scrollKey, trackScroll, cachedMediaWidth) => {
-    const listLength = Children.count(children);
+  getArticles = lruMemoize((children, scrollKey, trackScroll, cachedMediaWidth, canPage) => {
+    // A paginated feed does not know its total until the last page arrives.
+    const setSize = canPage ? -1 : Children.count(children);
     const cloneChild = this.getArticleChild(cachedMediaWidth);
     return Children.map(children, (child, index) => (
       <IOArticleContainerWrapper
         key={child.key}
         id={child.key}
         index={index}
-        listLength={listLength}
+        setSize={setSize}
         intersectionObserverWrapper={this.intersectionObserverWrapper}
         trackScroll={trackScroll}
         scrollKey={scrollKey}
@@ -315,9 +316,10 @@ class ScrollableList extends PureComponent {
   render () {
     const { children, scrollKey, className, trackScroll, showLoading, isLoading, hasMore, numPending, prepend, alwaysPrepend, append, footer, emptyMessage, onLoadMore, noSnippet } = this.props;
     const { fullscreen, cachedMediaWidth } = this.state;
-    const articles = showLoading ? null : this.getArticles(children, scrollKey, trackScroll, cachedMediaWidth);
+    const canPage = !!(hasMore && onLoadMore);
+    const articles = showLoading ? null : this.getArticles(children, scrollKey, trackScroll, cachedMediaWidth, canPage);
 
-    const loadMore     = (hasMore && onLoadMore) ? <LoadMore visible={!isLoading} onClick={this.handleLoadMore} /> : null;
+    const loadMore     = canPage ? <LoadMore visible={!isLoading} onClick={this.handleLoadMore} /> : null;
     const loadPending  = (numPending > 0) ? <LoadPending count={numPending} onClick={this.handleLoadPending} /> : null;
     let scrollableArea = null;
 
