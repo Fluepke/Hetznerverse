@@ -75,9 +75,12 @@ export default class IntersectionObserverArticle extends Component {
 
   handleIntersection = (entry) => {
     this.entry = entry;
+    this.setState({ isIntersecting: entry.isIntersecting, isHidden: false });
 
-    scheduleIdleTask(this.calculateHeight);
-    this.setState(this.updateStateAfterIntersection);
+    if (!this.intersectionUpdateScheduled) {
+      this.intersectionUpdateScheduled = true;
+      scheduleIdleTask(this.updateAfterIntersection);
+    }
   };
 
   handleResize = (height) => {
@@ -87,39 +90,23 @@ export default class IntersectionObserverArticle extends Component {
     }
   };
 
-  updateStateAfterIntersection = (prevState) => {
-    if (prevState.isIntersecting !== false && !this.entry.isIntersecting) {
-      scheduleIdleTask(this.hideIfNotIntersecting);
-    }
-    return {
-      isIntersecting: this.entry.isIntersecting,
-      isHidden: false,
-    };
-  };
-
-  calculateHeight = () => {
+  updateAfterIntersection = () => {
+    this.intersectionUpdateScheduled = false;
     if (!this.componentMounted) {
       return;
     }
 
-    const { onHeightChange, saveHeightKey, id } = this.props;
+    const { onHeightChange, saveHeightKey, id, cachedHeight } = this.props;
     this.height = this.measuredHeight ?? getRectFromEntry(this.entry).height;
 
-    if (onHeightChange && saveHeightKey) {
+    if (onHeightChange && saveHeightKey && this.height !== cachedHeight) {
       onHeightChange(saveHeightKey, id, this.height);
     }
-  };
 
-  hideIfNotIntersecting = () => {
-    if (!this.componentMounted) {
-      return;
+    // Measure before replacing offscreen content with its placeholder.
+    if (!this.entry.isIntersecting) {
+      this.setState((state) => state.isIntersecting || state.isHidden ? null : { isHidden: true });
     }
-
-    // When the browser gets a chance, test if we're still not intersecting,
-    // and if so, set our isHidden to true to trigger an unrender. The point of
-    // this is to save DOM nodes and avoid using up too much memory.
-    // See: https://github.com/mastodon/mastodon/issues/2900
-    this.setState((prevState) => ({ isHidden: !prevState.isIntersecting }));
   };
 
   handleRef = (node) => {
@@ -147,7 +134,7 @@ export default class IntersectionObserverArticle extends Component {
           ref={this.handleRef}
           aria-posinset={index + 1}
           aria-setsize={listLength}
-          style={{ height, opacity: 0, overflow: 'hidden' }}
+          style={{ height, opacity: 0, overflow: 'hidden', overflowAnchor: 'none' }}
           data-id={id}
         >
           {children && cloneElement(children, { hidden: true })}
