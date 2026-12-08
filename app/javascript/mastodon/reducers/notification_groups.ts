@@ -110,14 +110,14 @@ function filterNotificationsForStatus(
   groups: NotificationGroupsState['groups'],
   statusId: string,
 ) {
-  groups = groups.filter(
+  const remaining = groups.filter(
     (group) =>
       group.type === 'gap' ||
       !('statusId' in group) ||
       group.statusId !== statusId,
   );
-  mergeGaps(groups);
-  return groups;
+  mergeGaps(remaining);
+  return remaining.length === groups.length ? groups : remaining;
 }
 
 function removeNotificationsForAccounts(

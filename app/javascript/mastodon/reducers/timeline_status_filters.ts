@@ -14,6 +14,8 @@ export const FilterQuote = 4;
 const initialState = {
   direct: Set<string>(),
   content: Map<string, number>(),
+  boostTargets: Map<string, string>(),
+  boosts: Map<string, Set<string>>(),
 };
 
 type TimelineFilterStatus = Pick<
@@ -29,6 +31,8 @@ function importStatuses(
   statuses: readonly TimelineFilterStatus[],
 ) {
   let direct = state.direct;
+  let boostTargets = state.boostTargets;
+  let boosts = state.boosts;
   const content = state.content.withMutations((draft) => {
     for (const status of statuses) {
       if (status.visibility === 'direct') direct = direct.add(status.id);
@@ -43,11 +47,28 @@ function importStatuses(
       }
       if (flags) draft.set(status.id, flags);
       else draft.remove(status.id);
+
+      const target = status.reblog ?? undefined;
+      const previousTarget = boostTargets.get(status.id);
+      if (target === previousTarget) continue;
+
+      if (previousTarget) boosts = removeBoost(boosts, previousTarget, status.id);
+      if (target) {
+        boostTargets = boostTargets.set(status.id, target);
+        boosts = boosts.update(target, Set<string>(), (ids) => ids.add(status.id));
+      } else {
+        boostTargets = boostTargets.remove(status.id);
+      }
     }
   });
-  return direct === state.direct && content === state.content
+  return direct === state.direct && content === state.content && boosts === state.boosts
     ? state
-    : { direct, content };
+    : { direct, content, boostTargets, boosts };
+}
+
+function removeBoost(boosts: typeof initialState.boosts, target: string, boost: string) {
+  const remaining = boosts.get(target)?.remove(boost);
+  return remaining?.size ? boosts.set(target, remaining) : boosts.remove(target);
 }
 
 // Keep timeline eligibility independent of changes to likes, bookmarks and
@@ -64,9 +85,14 @@ export function timelineStatusFilters(
     const ids = [action.payload.statusId, ...action.payload.references];
     const direct = state.direct.subtract(ids);
     const content = state.content.removeAll(ids);
-    return direct === state.direct && content === state.content
+    let boosts = state.boosts;
+    for (const id of ids) {
+      const target = state.boostTargets.get(id);
+      if (target) boosts = removeBoost(boosts, target, id);
+    }
+    return direct === state.direct && content === state.content && boosts === state.boosts
       ? state
-      : { direct, content };
+      : { direct, content, boosts, boostTargets: state.boostTargets.removeAll(ids) };
   }
   return state;
 }

@@ -144,18 +144,18 @@ const updateTimeline = (state, timeline, statusId, usePendingItems) => {
 };
 
 const deleteStatus = (state, id, references, exclude_account = null) => {
+  const deleted = new Set([id, ...references]);
+  const removeDeleted = list => {
+    if (deleted.size === 1 && !list.includes(id)) return list;
+    const remaining = list.filterNot(item => deleted.has(item));
+    return remaining.size === list.size ? list : remaining;
+  };
+
   state.keySeq().forEach(timeline => {
     if (exclude_account === null || (timeline !== `account:${exclude_account}` && !timeline.startsWith(`account:${exclude_account}:`))) {
-      const helper = list => list.filterNot(item => item === id);
-      state = state.updateIn([timeline, 'items'], helper).updateIn([timeline, 'pendingItems'], helper);
+      state = state.updateIn([timeline, 'items'], removeDeleted).updateIn([timeline, 'pendingItems'], removeDeleted);
     }
   });
-
-  // Remove reblogs of deleted status
-  references.forEach(ref => {
-    state = deleteStatus(state, ref, [], exclude_account);
-  });
-
   return state;
 };
 

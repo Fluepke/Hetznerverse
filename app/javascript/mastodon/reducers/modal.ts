@@ -100,10 +100,11 @@ export const modalReducer: Reducer<State> = (state = initialState, action) => {
   else if (closeModal.match(action)) return popModal(state, action.payload);
   // TODO: type those actions
   else if (timelineDelete.match(action))
-    return state.update('stack', (stack) =>
-      stack.filterNot(
+    return state.update('stack', (stack) => {
+      const remaining = stack.filterNot(
         (modal) => modal.get('modalProps').statusId === action.payload.statusId,
-      ),
-    );
+      );
+      return remaining.size === stack.size ? stack : remaining;
+    });
   else return state;
 };
