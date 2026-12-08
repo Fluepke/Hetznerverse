@@ -14,6 +14,7 @@ import { AltTextBadge } from 'mastodon/components/alt_text_badge';
 import { Blurhash } from 'mastodon/components/blurhash';
 import { SpoilerButton } from 'mastodon/components/spoiler_button';
 import { formatTime } from 'mastodon/features/video';
+import { whenMediaNearViewport } from 'mastodon/utils/media_viewport';
 
 import { autoPlayGif, displayMedia, useBlurhash } from '../initial_state';
 import { IconButton } from './button';
@@ -43,11 +44,30 @@ class Item extends PureComponent {
   state = {
     loaded: false,
     error: false,
+    videoRequested: false,
   };
 
-  handleMouseEnter = (e) => {
+  handleVideoRef = (node) => {
+    this.cancelVideoObservation?.();
+    this.cancelVideoObservation = undefined;
+
+    if (node && this.props.lazyLoad && !this.state.videoRequested) {
+      this.cancelVideoObservation = whenMediaNearViewport(node, () => {
+        this.setState({ videoRequested: true });
+      });
+    }
+  };
+
+  handleMouseEnter = ({ currentTarget }) => {
     if (this.hoverToPlay()) {
-      e.target.play();
+      if (this.props.lazyLoad && !this.state.videoRequested) {
+        this.cancelVideoObservation?.();
+        this.setState({ videoRequested: true }, () => {
+          if (currentTarget.matches(':hover')) currentTarget.play();
+        });
+      } else {
+        currentTarget.play();
+      }
     }
   };
 
@@ -175,7 +195,8 @@ class Item extends PureComponent {
             aria-label={description}
             lang={lang}
             role='application'
-            src={attachment.get('url')}
+            ref={this.handleVideoRef}
+            src={!lazyLoad || this.state.videoRequested ? attachment.get('url') : undefined}
             onClick={this.handleClick}
             onMouseEnter={this.handleMouseEnter}
             onMouseLeave={this.handleMouseLeave}

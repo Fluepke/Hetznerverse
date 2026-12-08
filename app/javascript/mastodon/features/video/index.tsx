@@ -10,6 +10,7 @@ import { throttle } from 'lodash';
 import type { DeployPictureInPictureCallback } from '@/mastodon/actions/picture_in_picture';
 import { Button } from '@/mastodon/components/button';
 import { useRevealedMedia } from '@/mastodon/hooks/useRevealedMedia';
+import { whenMediaNearViewport } from '@/mastodon/utils/media_viewport';
 import Forward5Icon from '@/material-icons/400-24px/forward_5-fill.svg?react';
 import FullscreenIcon from '@/material-icons/400-24px/fullscreen.svg?react';
 import FullscreenExitIcon from '@/material-icons/400-24px/fullscreen_exit.svg?react';
@@ -160,6 +161,7 @@ const registerHotkeyEvent = (
 
 export const Video: React.FC<{
   preview?: string;
+  deferPreview?: boolean;
   frameRate?: string;
   aspectRatio?: string;
   src: string;
@@ -186,6 +188,7 @@ export const Video: React.FC<{
   matchedFilters?: string[];
 }> = ({
   preview,
+  deferPreview,
   frameRate = '25',
   aspectRatio,
   src,
@@ -217,6 +220,7 @@ export const Video: React.FC<{
   const [hovered, setHovered] = useState(false);
   const [muted, setMuted] = useState(false);
   const [revealed, setRevealed] = useRevealedMedia({ visible, sensitive });
+  const [previewReady, setPreviewReady] = useState(false);
   const [hotkeyEvents, setHotkeyEvents] = useState<HotkeyEvent[]>([]);
 
   const playerRef = useRef<HTMLDivElement>(null);
@@ -225,6 +229,14 @@ export const Video: React.FC<{
   const volumeRef = useRef<HTMLDivElement>(null);
   const doubleClickTimeoutRef = useRef<ReturnType<typeof setTimeout>>(null);
   const hoverTimeoutRef = useRef<ReturnType<typeof setTimeout>>(null);
+
+  useEffect(() => {
+    if (!deferPreview || !preview || previewReady || !playerRef.current) return;
+
+    return whenMediaNearViewport(playerRef.current, () => {
+      setPreviewReady(true);
+    });
+  }, [deferPreview, preview, previewReady]);
 
   const [style, api] = useSpring(() => ({
     progress: '0%',
@@ -815,7 +827,7 @@ export const Video: React.FC<{
           <video
             ref={handleVideoRef}
             src={src}
-            poster={preview}
+            poster={deferPreview && !previewReady ? undefined : preview}
             preload={preload}
             role='button'
             tabIndex={0}

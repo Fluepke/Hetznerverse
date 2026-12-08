@@ -286,6 +286,7 @@ const MediaAttachments: React.FC<{
           alt={description}
           lang={language}
           preview={attachment.preview_url}
+          deferPreview
           frameRate={original?.frame_rate}
           aspectRatio={aspectRatio}
           blurhash={attachment.blurhash}
