@@ -37,6 +37,7 @@ import status_lists from './status_lists';
 import statuses from './statuses';
 import { suggestionsReducer } from './suggestions';
 import { followedTagsReducer } from './tags';
+import { timelineStatusFilters } from './timeline_status_filters';
 import timelines from './timelines';
 import trends from './trends';
 import user_lists from './user_lists';
@@ -55,6 +56,7 @@ const reducers = {
   accounts_map: accountsMapReducer,
   accounts_familiar_followers: accountsFamiliarFollowersReducer,
   statuses,
+  timelineStatusFilters,
   relationships: relationshipsReducer,
   settings,
   push_notifications,

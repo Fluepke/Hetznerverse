@@ -7,7 +7,7 @@ import { debounce } from 'lodash';
 import { loadPending } from '@/mastodon/actions/timelines';
 import { isNonStatusId, timelineScroll } from '@/mastodon/actions/timelines_typed';
 import StatusList from '@/mastodon/components/status_list';
-import { me } from '@/mastodon/initial_state';
+import { FilterBoost, FilterDirect, FilterQuote, FilterReply } from '@/mastodon/reducers/timeline_status_filters';
 
 const makeGetStatusIds = (pending = false) => createSelector([
   (state, { type }) => state.getIn(['settings', type], ImmutableMap()),
@@ -20,45 +20,18 @@ const makeGetStatusIds = (pending = false) => createSelector([
 
     return items;
   },
-  (state)           => state.get('statuses'),
+  (state) => state.get('timelineStatusFilters'),
   (_, { type }) => type,
-], (columnSettings, statusIds, statuses, type) => {
-  if (statusIds.isEmpty()) return statusIds;
+], (columnSettings, statusIds, filters, type) => {
+  if (statusIds.isEmpty() || filters.isEmpty()) return statusIds;
 
-  const excludeDirect = type === 'home' || type === 'account';
-  const excludeReblogs = columnSettings.getIn(['shows', 'reblog']) === false;
-  const excludeReplies = columnSettings.getIn(['shows', 'reply']) === false;
-  const excludeQuotes = columnSettings.getIn(['shows', 'quote']) === false;
-  const hasContentFilters = excludeReblogs || excludeReplies || excludeQuotes;
+  let excluded = type === 'home' || type === 'account' ? FilterDirect : 0;
+  if (columnSettings.getIn(['shows', 'reblog']) === false) excluded |= FilterBoost;
+  if (columnSettings.getIn(['shows', 'reply']) === false) excluded |= FilterReply;
+  if (columnSettings.getIn(['shows', 'quote']) === false) excluded |= FilterQuote;
+  if (!excluded) return statusIds;
 
-  if (!excludeDirect && !hasContentFilters) return statusIds;
-
-  return statusIds.filter(id => {
-    if (isNonStatusId(id)) return true;
-
-    const statusForId = statuses.get(id);
-
-    // Filter out private messages from Home and Profile feeds
-    if (excludeDirect && statusForId.get('visibility') === 'direct') {
-      return false;
-    }
-
-    if (!hasContentFilters || statusForId.get('account') === me) return true;
-
-    if (excludeReblogs && statusForId.get('reblog') !== null) {
-      return false;
-    }
-
-    if (excludeReplies && statusForId.get('in_reply_to_id') !== null && statusForId.get('in_reply_to_account_id') !== me) {
-      return false;
-    }
-
-    if (excludeQuotes && statusForId.get('quote') !== null) {
-      return false;
-    }
-
-    return true;
-  });
+  return statusIds.filter(id => (filters.get(id, 0) & excluded) === 0);
 }, { memoizeOptions: { resultEqualityCheck: is } });
 
 const makeMapStateToProps = () => {
