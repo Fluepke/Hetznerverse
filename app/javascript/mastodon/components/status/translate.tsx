@@ -1,35 +1,45 @@
+import { useEffect } from 'react';
+
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { TranslateIcon } from '@phosphor-icons/react';
 
+import { fetchServerTranslationLanguages } from '@/mastodon/actions/server';
 import { useIdentity } from '@/mastodon/identity_context';
 import { languages as preloadedLanguages } from '@/mastodon/initial_state';
 import type { AnyStatusShape } from '@/mastodon/models/status';
-import { useAppSelector } from '@/mastodon/store';
+import { useAppDispatch, useAppSelector } from '@/mastodon/store';
 import { getStatusSearchText } from '@/mastodon/utils/status_search_text';
 
 import { Button } from '../button';
 
 import classes from './styles.module.scss';
 
-export const TranslateButton: React.FC<{
+interface TranslateButtonProps {
   status: AnyStatusShape;
   onTranslate: React.MouseEventHandler<HTMLButtonElement>;
-}> = ({ status, onTranslate }) => {
-  const { signedIn } = useIdentity();
-  const targetLanguages = useAppSelector(
-    (state) => state.server.translationLanguages.item?.[status.language],
-  );
-  const intl = useIntl();
+}
 
+const TranslationControl: React.FC<
+  TranslateButtonProps & { targetLanguage: string }
+> = ({ status, onTranslate, targetLanguage }) => {
+  const dispatch = useAppDispatch();
+  const needsLanguages = useAppSelector(
+    (state) => !state.server.translationLanguages.item,
+  );
+  const canTranslate = useAppSelector(
+    (state) =>
+      state.server.translationLanguages.item?.[status.language]?.includes(
+        targetLanguage,
+      ) ?? false,
+  );
   const { translation } = status;
 
-  if (
-    !signedIn ||
-    !['public', 'unlisted'].includes(status.visibility) ||
-    !targetLanguages?.includes(intl.locale.replace(/[_-].*/, '')) ||
-    getStatusSearchText(status)?.trim().length === 0
-  ) {
+  useEffect(() => {
+    if (needsLanguages) void dispatch(fetchServerTranslationLanguages());
+  }, [dispatch, needsLanguages]);
+
+  if (!canTranslate || getStatusSearchText(status)?.trim().length === 0) {
     return null;
   }
 
@@ -84,4 +94,22 @@ export const TranslateButton: React.FC<{
       </div>
     </div>
   );
+};
+
+export const TranslateButton: React.FC<TranslateButtonProps> = (props) => {
+  const { signedIn } = useIdentity();
+  const { locale } = useIntl();
+  const { language, visibility } = props.status;
+  const targetLanguage = locale.replace(/[_-].*/, '');
+
+  if (
+    !signedIn ||
+    !['public', 'unlisted'].includes(visibility) ||
+    !language ||
+    language === targetLanguage
+  ) {
+    return null;
+  }
+
+  return <TranslationControl {...props} targetLanguage={targetLanguage} />;
 };

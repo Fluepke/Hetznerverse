@@ -34,8 +34,10 @@ export const fetchServerTranslationLanguages = createDataLoadingThunk(
   'server/translation_languages',
   () => apiGetTranslationLanguages(),
   {
-    condition: (_, { getState }) =>
-      !getState().server.translationLanguages.isLoading,
+    condition: (_, { getState }) => {
+      const { item, isLoading } = getState().server.translationLanguages;
+      return !item && !isLoading;
+    },
   },
 );
 

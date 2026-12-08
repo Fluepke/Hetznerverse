@@ -27,7 +27,7 @@ import { checkAnnualReport } from '@/mastodon/reducers/slices/annual_report';
 
 import { uploadCompose } from '../../actions/compose';
 import { clearHeight } from '../../actions/height_cache';
-import { fetchServer, fetchServerTranslationLanguages } from '../../actions/server';
+import { fetchServer } from '../../actions/server';
 import { expandHomeTimeline } from '../../actions/timelines';
 import { initialState, forceSingleColumn, me, owner, singleUserMode, trendsEnabled, landingPage, localLiveFeedAccess, disableHoverCards, domain } from '../../initial_state';
 
@@ -445,7 +445,6 @@ class UI extends PureComponent {
       this.props.dispatch(fetchMarkers());
       this.props.dispatch(expandHomeTimeline());
       this.props.dispatch(fetchNotifications());
-      this.props.dispatch(fetchServerTranslationLanguages());
       this.props.dispatch(checkAnnualReport());
 
       setTimeout(() => this.props.dispatch(fetchServer()), 3000);
