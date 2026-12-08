@@ -1,4 +1,4 @@
-import { Map as ImmutableMap, List as ImmutableList, OrderedSet as ImmutableOrderedSet, fromJS } from 'immutable';
+import { Map as ImmutableMap, List as ImmutableList, OrderedSet as ImmutableOrderedSet } from 'immutable';
 
 
 import {
@@ -44,12 +44,12 @@ const initialTimeline = ImmutableMap({
 });
 
 
-const expandNormalizedTimeline = (state, timeline, statuses, next, isPartial, isLoadingRecent, usePendingItems, resolvedGapAfter) => {
+const expandNormalizedTimeline = (state, timeline, newIds, next, isPartial, isLoadingRecent, usePendingItems, resolvedGapAfter) => {
   // This method is pretty tricky because:
   // - existing items in the timeline might be out of order
   // - the existing timeline may have gaps, most often explicitly noted with a `null` item
   // - ideally, we don't want it to reorder existing items of the timeline
-  // - `statuses` may include items that are already included in the timeline
+  // - `newIds` may include items that are already included in the timeline
   // - this function can be called either to fill in a gap, or load newer items
 
   return state.update(timeline, initialTimeline, map => map.withMutations(mMap => {
@@ -66,13 +66,13 @@ const expandNormalizedTimeline = (state, timeline, statuses, next, isPartial, is
     if (!next && !isLoadingRecent) mMap.set('hasMore', false);
 
     if (isTimelineKeyPinned(timeline)) {
-      mMap.set('items', statuses.map(status => status.get('id')));
-    } else if (!statuses.isEmpty()) {
+      mMap.set('items', newIds);
+    } else if (!newIds.isEmpty()) {
       usePendingItems = isLoadingRecent && (usePendingItems || !mMap.get('pendingItems').isEmpty());
+      const newest = newIds.first();
+      const oldest = newIds.last();
 
       mMap.update(usePendingItems ? 'pendingItems' : 'items', ImmutableList(), oldIds => {
-        const newIds = statuses.map(status => status.get('id'));
-
         // Now this gets tricky, as we don't necessarily know for sure where the gap to fill is
         // and some items in the timeline may not be properly ordered.
 
@@ -82,20 +82,21 @@ const expandNormalizedTimeline = (state, timeline, statuses, next, isPartial, is
         // First, find the furthest (if properly sorted, oldest) item in the timeline that is
         // newer than the oldest fetched one, as it's most likely that it delimits the gap.
         // Start the gap *after* that item.
-        const lastIndex = oldIds.findLastIndex(id => !isNonStatusId(id) && compareId(id, newIds.last()) >= 0) + 1;
+        const lastIndex = oldIds.findLastIndex(id => !isNonStatusId(id) && compareId(id, oldest) >= 0) + 1;
 
         // Then, try to find the furthest (if properly sorted, oldest) item in the timeline that
         // is newer than the most recent fetched one, as it delimits a section comprised of only
         // items older or within `newIds` (or that were deleted from the server, so should be removed
         // anyway).
         // Stop the gap *after* that item.
-        const firstIndex = oldIds.take(lastIndex).findLastIndex(id => !isNonStatusId(id) && compareId(id, newIds.first()) > 0) + 1;
+        const firstIndex = oldIds.take(lastIndex).findLastIndex(id => !isNonStatusId(id) && compareId(id, newest) > 0) + 1;
+        const replacedIds = oldIds.slice(firstIndex, lastIndex);
 
         let insertedIds = ImmutableOrderedSet(newIds).withMutations(insertedIds => {
           // It is possible, though unlikely, that the slice we are replacing contains items older
           // than the elements we got from the API. Get them and add them back at the back of the
           // slice.
-          const olderIds = oldIds.slice(firstIndex, lastIndex).filter(id => !isNonStatusId(id) && compareId(id, newIds.last()) < 0);
+          const olderIds = replacedIds.filter(id => !isNonStatusId(id) && compareId(id, oldest) < 0);
           insertedIds.union(olderIds);
 
           // Make sure we aren't inserting duplicates
@@ -106,6 +107,8 @@ const expandNormalizedTimeline = (state, timeline, statuses, next, isPartial, is
         if (isPartial && (firstIndex === 0 || oldIds.get(firstIndex - 1) !== TIMELINE_GAP)) {
           insertedIds = insertedIds.unshift(TIMELINE_GAP);
         }
+
+        if (replacedIds.equals(insertedIds)) return oldIds;
 
         return oldIds.take(firstIndex).concat(
           insertedIds,
@@ -216,8 +219,11 @@ export default function timelines(state = initialState, action) {
     return state.update(action.timeline, initialTimeline, map => map.set('isLoading', true));
   case TIMELINE_EXPAND_FAIL:
     return state.update(action.timeline, initialTimeline, map => map.set('isLoading', false));
-  case TIMELINE_EXPAND_SUCCESS:
-    return expandNormalizedTimeline(state, action.timeline, fromJS(action.statuses), action.next, action.partial, action.isLoadingRecent, action.usePendingItems, action.resolvedGapAfter);
+  case TIMELINE_EXPAND_SUCCESS: {
+    // The status entities are imported separately. Timeline lists only keep IDs.
+    const ids = ImmutableList(action.statuses.map(status => status.id));
+    return expandNormalizedTimeline(state, action.timeline, ids, action.next, action.partial, action.isLoadingRecent, action.usePendingItems, action.resolvedGapAfter);
+  }
   case TIMELINE_UPDATE:
     return updateTimeline(state, action.timeline, action.status.id, action.usePendingItems);
   case TIMELINE_CLEAR:
