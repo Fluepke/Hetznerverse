@@ -1,4 +1,4 @@
-import { Map as ImmutableMap, List as ImmutableList, OrderedSet as ImmutableOrderedSet } from 'immutable';
+import { Map as ImmutableMap, List as ImmutableList, OrderedSet as ImmutableOrderedSet, Set as ImmutableSet } from 'immutable';
 
 
 import {
@@ -42,6 +42,28 @@ const initialTimeline = ImmutableMap({
   /** @type {ImmutableList<string>} */
   items: ImmutableList(),
 });
+
+// Reuse membership checks across live prepends without retaining old lists.
+const indexedTimelineIds = new WeakMap();
+const minIndexedTimelineSize = 100;
+
+const hasTimelineStatus = (items, statusId) => {
+  if (items.size < minIndexedTimelineSize) return items.includes(statusId);
+
+  let ids = indexedTimelineIds.get(items);
+  if (!ids) {
+    ids = ImmutableSet(items);
+    indexedTimelineIds.set(items, ids);
+  }
+  return ids.has(statusId);
+};
+
+const prependTimelineStatus = (items, statusId) => {
+  const next = items.unshift(statusId);
+  const ids = indexedTimelineIds.get(items);
+  if (ids) indexedTimelineIds.set(next, ids.add(statusId));
+  return next;
+};
 
 
 const expandNormalizedTimeline = (state, timeline, newIds, next, isPartial, isLoadingRecent, usePendingItems, resolvedGapAfter) => {
@@ -120,29 +142,26 @@ const expandNormalizedTimeline = (state, timeline, newIds, next, isPartial, isLo
 };
 
 const updateTimeline = (state, timeline, statusId, usePendingItems) => {
-  const top = state.getIn([timeline, 'top']);
+  const currentTimeline = state.get(timeline, initialTimeline);
+  const ids = currentTimeline.get('items');
+  const pendingIds = currentTimeline.get('pendingItems');
+  const unread = currentTimeline.get('unread');
 
-  if (usePendingItems || !state.getIn([timeline, 'pendingItems']).isEmpty()) {
-    if (state.getIn([timeline, 'pendingItems'], ImmutableList()).includes(statusId) || state.getIn([timeline, 'items'], ImmutableList()).includes(statusId)) {
-      return state;
-    }
-
-    return state.update(timeline, initialTimeline, map => map.update('pendingItems', list => list.unshift(statusId)).update('unread', unread => unread + 1));
+  if (usePendingItems || !pendingIds.isEmpty()) {
+    if (hasTimelineStatus(pendingIds, statusId) || hasTimelineStatus(ids, statusId)) return state;
+    return state.set(timeline, currentTimeline.withMutations(map => {
+      map.set('pendingItems', prependTimelineStatus(pendingIds, statusId));
+      map.set('unread', unread + 1);
+    }));
   }
 
-  const ids        = state.getIn([timeline, 'items'], ImmutableList());
-  const includesId = ids.includes(statusId);
-  const unread     = state.getIn([timeline, 'unread'], 0);
+  if (hasTimelineStatus(ids, statusId)) return state;
 
-  if (includesId) {
-    return state;
-  }
-
-  return state.update(timeline, initialTimeline, map => map.withMutations(mMap => {
-    if (!top) mMap.set('unread', unread + 1);
+  return state.set(timeline, currentTimeline.withMutations(mMap => {
+    if (!currentTimeline.get('top')) mMap.set('unread', unread + 1);
     // The reported scroll position can lag behind the browser during a live
     // update. Keep the loaded tail, which may contain the post being read.
-    mMap.set('items', ids.unshift(statusId));
+    mMap.set('items', prependTimelineStatus(ids, statusId));
   }));
 };
 
