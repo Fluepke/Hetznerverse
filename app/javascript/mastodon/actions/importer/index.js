@@ -8,9 +8,9 @@ import { fetchAccountsForCollectionPreview } from '@/mastodon/reducers/slices/co
 
 export const STATUS_IMPORT   = 'STATUS_IMPORT';
 
-function pushUnique(array, object) {
-  if (array.every(element => element.id !== object.id)) {
-    array.push(object);
+function addFirst(entries, object) {
+  if (!entries.has(object.id)) {
+    entries.set(object.id, object);
   }
 }
 
@@ -23,10 +23,10 @@ export function importFetchedAccount(account) {
 }
 
 function prepareAccounts(accounts) {
-  const normalAccounts = [];
+  const normalAccounts = new Map();
 
   function processAccount(account) {
-    pushUnique(normalAccounts, account);
+    addFirst(normalAccounts, account);
 
     if (account.moved) {
       processAccount(account.moved);
@@ -37,9 +37,11 @@ function prepareAccounts(accounts) {
     }
   }
 
-  accounts.forEach(processAccount);
+  for (const account of accounts) {
+    processAccount(account);
+  }
 
-  return normalAccounts;
+  return [...normalAccounts.values()];
 }
 
 export function importFetchedAccounts(accounts) {
@@ -52,20 +54,24 @@ export function importFetchedStatus(status, options = {}) {
 
 export function importFetchedStatuses(statuses, options = {}) {
   return (dispatch, getState) => {
-    const accounts = [];
-    const normalStatuses = [];
-    const polls = [];
-    const filters = [];
-    const collections = [];
+    const state = getState();
+    const accounts = new Map();
+    const normalStatuses = new Map();
+    const polls = new Map();
+    const filters = new Map();
+    const collections = new Map();
 
     function processStatus(status) {
-      pushUnique(normalStatuses, normalizeStatus(status, getState().getIn(['statuses', status.id]), options));
-      pushUnique(accounts, status.account);
+      if (!normalStatuses.has(status.id)) {
+        normalStatuses.set(status.id, normalizeStatus(status, state.statuses.get(status.id), options));
+      }
+      addFirst(accounts, status.account);
 
       if (status.filtered) {
-        status.filtered.forEach(result => pushUnique(filters, result.filter));
+        status.filtered.forEach(result => addFirst(filters, result.filter));
       }
 
+      // Repeated posts can include different nested entities.
       if (status.reblog?.id) {
         processStatus(status.reblog);
       }
@@ -74,16 +80,16 @@ export function importFetchedStatuses(statuses, options = {}) {
         processStatus(status.quote.quoted_status);
       }
 
-      if (status.poll?.id) {
-        pushUnique(polls, createPollFromServerJSON(status.poll, getState().polls[status.poll.id]));
+      if (status.poll?.id && !polls.has(status.poll.id)) {
+        polls.set(status.poll.id, createPollFromServerJSON(status.poll, state.polls[status.poll.id]));
       }
 
       if (status.tagged_collections.length) {
-        status.tagged_collections.forEach(collection => pushUnique(collections, collection));
+        status.tagged_collections.forEach(collection => addFirst(collections, collection));
       }
 
       if (status.card) {
-        status.card.authors.forEach(author => author.account && pushUnique(accounts, author.account));
+        status.card.authors.forEach(author => author.account && addFirst(accounts, author.account));
       }
 
       if (status.emojis && status.account.username === status.account.acct) {
@@ -93,14 +99,14 @@ export function importFetchedStatuses(statuses, options = {}) {
 
     statuses.forEach(processStatus);
 
-    if (normalStatuses.length > 0) {
+    if (normalStatuses.size > 0) {
       dispatch(importStatusEntities({
-        accounts: prepareAccounts(accounts),
-        filters,
-        polls,
-        statuses: normalStatuses,
+        accounts: prepareAccounts(accounts.values()),
+        filters: [...filters.values()],
+        polls: [...polls.values()],
+        statuses: [...normalStatuses.values()],
       }));
     }
-    fetchAccountsForCollectionPreview(collections, dispatch);
+    fetchAccountsForCollectionPreview([...collections.values()], dispatch);
   };
 }
