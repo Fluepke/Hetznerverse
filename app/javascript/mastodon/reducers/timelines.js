@@ -44,7 +44,7 @@ const initialTimeline = ImmutableMap({
 });
 
 
-const expandNormalizedTimeline = (state, timeline, statuses, next, isPartial, isLoadingRecent, usePendingItems) => {
+const expandNormalizedTimeline = (state, timeline, statuses, next, isPartial, isLoadingRecent, usePendingItems, resolvedGapAfter) => {
   // This method is pretty tricky because:
   // - existing items in the timeline might be out of order
   // - the existing timeline may have gaps, most often explicitly noted with a `null` item
@@ -55,6 +55,13 @@ const expandNormalizedTimeline = (state, timeline, statuses, next, isPartial, is
   return state.update(timeline, initialTimeline, map => map.withMutations(mMap => {
     mMap.set('isLoading', false);
     mMap.set('isPartial', isPartial);
+
+    if (resolvedGapAfter) {
+      mMap.update('items', items => {
+        const index = items.findIndex((id, index) => id === TIMELINE_GAP && items.get(index + 1) === resolvedGapAfter);
+        return index >= 0 ? items.delete(index) : items;
+      });
+    }
 
     if (!next && !isLoadingRecent) mMap.set('hasMore', false);
 
@@ -210,7 +217,7 @@ export default function timelines(state = initialState, action) {
   case TIMELINE_EXPAND_FAIL:
     return state.update(action.timeline, initialTimeline, map => map.set('isLoading', false));
   case TIMELINE_EXPAND_SUCCESS:
-    return expandNormalizedTimeline(state, action.timeline, fromJS(action.statuses), action.next, action.partial, action.isLoadingRecent, action.usePendingItems);
+    return expandNormalizedTimeline(state, action.timeline, fromJS(action.statuses), action.next, action.partial, action.isLoadingRecent, action.usePendingItems, action.resolvedGapAfter);
   case TIMELINE_UPDATE:
     return updateTimeline(state, action.timeline, action.status.id, action.usePendingItems);
   case TIMELINE_CLEAR:

@@ -6,7 +6,7 @@ import { usePendingItems as preferPendingItems } from 'mastodon/initial_state';
 
 import { importFetchedStatus, importFetchedStatuses } from './importer';
 import { submitMarkers } from './markers';
-import { timelineDelete } from './timelines_typed';
+import { isNonStatusId, timelineDelete } from './timelines_typed';
 
 export { disconnectTimeline } from './timelines_typed';
 
@@ -36,6 +36,7 @@ export const TIMELINE_NON_STATUS_MARKERS = [
 ];
 
 const homeTimelinePath = '/api/v1/timelines/home';
+const homeCatchUpLimit = 20;
 let initialHomeRequest;
 
 export function prefetchHomeTimeline() {
@@ -103,14 +104,25 @@ export function expandTimeline(timelineId, path, params = {}) {
   return async (dispatch, getState) => {
     const timeline = getState().getIn(['timelines', timelineId], ImmutableMap());
     const isLoadingMore = !!params.max_id;
+    const items = timeline.get('items', ImmutableList());
+    const pendingItems = timeline.get('pendingItems', ImmutableList());
 
     if (timeline.get('isLoading')) {
       return;
     }
 
-    if (!params.max_id && !params.pinned && (timeline.get('items', ImmutableList()).size + timeline.get('pendingItems', ImmutableList()).size) > 0) {
-      const a = timeline.getIn(['pendingItems', 0]);
-      const b = timeline.getIn(['items', 0]);
+    const gapAfter = path === homeTimelinePath &&
+      !isLoadingMore && !params.since_id && !params.min_id &&
+      !timeline.get('isPartial') && !preferPendingItems && pendingItems.isEmpty() &&
+      items.first() === TIMELINE_GAP && !isNonStatusId(items.get(1))
+      ? items.get(1) : undefined;
+
+    if (gapAfter) {
+      params.since_id = gapAfter;
+      params.limit = homeCatchUpLimit;
+    } else if (!params.max_id && !params.pinned && (items.size + pendingItems.size) > 0) {
+      const a = pendingItems.first();
+      const b = items.first();
 
       if (a && b && compareId(a, b) > 0) {
         params.since_id = a;
@@ -134,9 +146,12 @@ export function expandTimeline(timelineId, path, params = {}) {
       }
       response ??= await api().get(path, { params });
       const next = getLinks(response).refs.find(link => link.rel === 'next');
+      // A full page may omit older entries in the gap.
+      const resolvedGapAfter = gapAfter && response.status === 200 && response.data.length < homeCatchUpLimit
+        ? gapAfter : undefined;
 
       dispatch(importFetchedStatuses(response.data));
-      dispatch(expandTimelineSuccess(timelineId, response.data, next ? next.uri : null, response.status === 206, isLoadingRecent, isLoadingMore, isLoadingRecent && preferPendingItems));
+      dispatch(expandTimelineSuccess(timelineId, response.data, next ? next.uri : null, response.status === 206, isLoadingRecent, isLoadingMore, isLoadingRecent && preferPendingItems, resolvedGapAfter));
 
       if (timelineId === 'home' && !isLoadingMore && !isLoadingRecent) {
         const now = new Date();
@@ -203,7 +218,7 @@ export function expandTimelineRequest(timeline, isLoadingMore) {
   };
 }
 
-export function expandTimelineSuccess(timeline, statuses, next, partial, isLoadingRecent, isLoadingMore, usePendingItems) {
+export function expandTimelineSuccess(timeline, statuses, next, partial, isLoadingRecent, isLoadingMore, usePendingItems, resolvedGapAfter) {
   return {
     type: TIMELINE_EXPAND_SUCCESS,
     timeline,
@@ -212,6 +227,7 @@ export function expandTimelineSuccess(timeline, statuses, next, partial, isLoadi
     partial,
     isLoadingRecent,
     usePendingItems,
+    resolvedGapAfter,
     skipLoading: !isLoadingMore,
   };
 }
