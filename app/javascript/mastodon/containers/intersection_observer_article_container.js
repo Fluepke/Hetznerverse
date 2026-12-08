@@ -15,4 +15,6 @@ const mapDispatchToProps = (dispatch) => ({
 
 });
 
-export default connect(makeMapStateToProps, mapDispatchToProps)(IntersectionObserverArticle);
+export default connect(makeMapStateToProps, mapDispatchToProps, null, {
+  areStatesEqual: (next, previous) => next.height_cache === previous.height_cache,
+})(IntersectionObserverArticle);
