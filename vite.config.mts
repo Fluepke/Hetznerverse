@@ -1,5 +1,7 @@
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
+import { promisify } from 'node:util';
+import { brotliCompress, constants } from 'node:zlib';
 
 import formatjs from '@formatjs/unplugin/vite';
 import { optimizeLodashImports } from '@optimize-lodash/rollup-plugin';
@@ -25,6 +27,7 @@ import { MastodonServiceWorkerChunkPaths } from './config/vite/plugin-sw-chunk-p
 import { MastodonServiceWorkerLocales } from './config/vite/plugin-sw-locales.mts';
 
 const jsRoot = path.resolve(import.meta.dirname, 'app/javascript');
+const compressBrotli = promisify(brotliCompress);
 
 const cssAliasClasses: ReadonlyArray<string> = ['components', 'features'];
 
@@ -204,6 +207,16 @@ export const config: UserConfigFnPromise = async ({ mode, command }) => {
         modernTargets: browserslist.loadConfig({ path: process.cwd() }),
       }),
       isProdBuild && (Compress() as PluginOption),
+      isProdBuild &&
+        (Compress({
+          filter: /\.(?:js|css)$/,
+          fileName: '.br',
+          customCompression: (content) =>
+            compressBrotli(Buffer.from(content), {
+              params: { [constants.BROTLI_PARAM_QUALITY]: 9 },
+            }),
+          verifyContent: true,
+        }) as PluginOption),
       command === 'build' &&
         manifestSRI({
           manifestPaths: ['.vite/manifest.json'],
