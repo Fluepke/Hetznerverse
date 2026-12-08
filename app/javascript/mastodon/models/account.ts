@@ -120,16 +120,33 @@ export const accountDefaultValues: AccountShape = {
 
 const AccountFactory = ImmutableRecord<AccountShape>(accountDefaultValues);
 
-function createAccountField(jsonField: ApiAccountFieldJSON) {
+function createAccountField(
+  jsonField: ApiAccountFieldJSON,
+  previous?: AccountField,
+) {
+  if (
+    previous?.name === jsonField.name &&
+    previous.value === jsonField.value &&
+    previous.verified_at === jsonField.verified_at
+  ) {
+    return previous;
+  }
+
   return AccountFieldFactory({
     ...jsonField,
     name_emojified: escapeTextContentForBrowser(jsonField.name),
     value_emojified: jsonField.value,
-    value_plain: unescapeHTML(jsonField.value),
+    value_plain:
+      previous?.value === jsonField.value
+        ? previous.value_plain
+        : unescapeHTML(jsonField.value),
   });
 }
 
-export function createAccountFromServerJSON(serverJSON: ApiAccountJSON) {
+export function createAccountFromServerJSON(
+  serverJSON: ApiAccountJSON,
+  previous?: Account,
+) {
   const { moved, ...accountJSON } = serverJSON;
 
   const displayName =
@@ -139,12 +156,15 @@ export function createAccountFromServerJSON(serverJSON: ApiAccountJSON) {
 
   const accountNote =
     accountJSON.note && accountJSON.note !== '<p></p>' ? accountJSON.note : '';
+  const previousFields = previous?.fields;
 
   return AccountFactory({
     ...accountJSON,
     moved: moved?.id,
     fields: ImmutableList(
-      serverJSON.fields.map((field) => createAccountField(field)),
+      serverJSON.fields.map((field, index) =>
+        createAccountField(field, previousFields?.get(index)),
+      ),
     ),
     emojis: ImmutableList(
       serverJSON.emojis.map((emoji) => CustomEmojiFactory(emoji)),
@@ -154,7 +174,12 @@ export function createAccountFromServerJSON(serverJSON: ApiAccountJSON) {
     ),
     display_name_html: escapeTextContentForBrowser(displayName),
     note_emojified: accountNote,
-    note_plain: unescapeHTML(accountNote),
+    note_plain:
+      previous?.note_emojified === accountNote
+        ? previous.note_plain
+        : accountNote
+          ? unescapeHTML(accountNote)
+          : '',
     url:
       accountJSON.url?.startsWith('http://') ||
       accountJSON.url?.startsWith('https://')
