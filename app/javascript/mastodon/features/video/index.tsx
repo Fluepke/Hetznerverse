@@ -215,6 +215,7 @@ export const Video: React.FC<{
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(0.5);
   const [paused, setPaused] = useState(true);
+  const [playing, setPlaying] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [hovered, setHovered] = useState(false);
@@ -340,32 +341,41 @@ export const Video: React.FC<{
 
   const handlePause = useCallback(() => {
     setPaused(true);
-  }, [setPaused]);
+    setPlaying(false);
+  }, []);
+
+  const handlePlaying = useCallback(() => {
+    setPlaying(true);
+  }, []);
+
+  const handleWaiting = useCallback(() => {
+    setPlaying(false);
+  }, []);
+
+  const updateSeekProgress = useCallback(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    const progress = video.currentTime / video.duration;
+    void api.start({
+      progress: Number.isFinite(progress) ? `${progress * 100}%` : '0%',
+      config: config.stiff,
+    });
+  }, [api]);
 
   useEffect(() => {
-    let nextFrame: ReturnType<typeof requestAnimationFrame>;
+    if (!playing) return;
 
     const updateProgress = () => {
-      nextFrame = requestAnimationFrame(() => {
-        if (videoRef.current) {
-          const progress =
-            videoRef.current.currentTime / videoRef.current.duration;
-          void api.start({
-            progress: isNaN(progress) ? '0%' : `${progress * 100}%`,
-            config: config.stiff,
-          });
-        }
-
-        updateProgress();
-      });
+      updateSeekProgress();
+      nextFrame = requestAnimationFrame(updateProgress);
     };
-
-    updateProgress();
+    let nextFrame = requestAnimationFrame(updateProgress);
 
     return () => {
       cancelAnimationFrame(nextFrame);
     };
-  }, [api]);
+  }, [playing, updateSeekProgress]);
 
   useEffect(() => {
     if (!videoRef.current) {
@@ -386,27 +396,35 @@ export const Video: React.FC<{
     const handleFullscreenChange = () => {
       setFullscreen(isFullscreen());
     };
+    attachFullscreenListener(handleFullscreenChange);
+
+    return () => {
+      detachFullscreenListener(handleFullscreenChange);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (paused) return;
 
     const handleScroll = throttle(
       () => {
-        if (!videoRef.current) {
-          return;
-        }
+        const video = videoRef.current;
+        if (!video || video.paused) return;
 
-        const { top, height } = videoRef.current.getBoundingClientRect();
+        const { top, height } = video.getBoundingClientRect();
         const inView =
           top <=
             (window.innerHeight || document.documentElement.clientHeight) &&
           top + height >= 0;
 
-        if (!videoRef.current.paused && !inView) {
-          videoRef.current.pause();
+        if (!inView) {
+          video.pause();
 
           deployPictureInPicture?.('video', {
             src: src,
-            currentTime: videoRef.current.currentTime,
-            muted: videoRef.current.muted,
-            volume: videoRef.current.volume,
+            currentTime: video.currentTime,
+            muted: video.muted,
+            volume: video.volume,
           });
         }
       },
@@ -414,14 +432,13 @@ export const Video: React.FC<{
       { trailing: true },
     );
 
-    attachFullscreenListener(handleFullscreenChange);
     window.addEventListener('scroll', handleScroll);
 
     return () => {
       window.removeEventListener('scroll', handleScroll);
-      detachFullscreenListener(handleFullscreenChange);
+      handleScroll.cancel();
     };
-  }, [setPaused, setFullscreen, src, deployPictureInPicture]);
+  }, [paused, src, deployPictureInPicture]);
 
   const handleTimeUpdate = useCallback(() => {
     if (!videoRef.current) {
@@ -429,7 +446,8 @@ export const Video: React.FC<{
     }
 
     setCurrentTime(videoRef.current.currentTime);
-  }, [setCurrentTime]);
+    if (!playing) updateSeekProgress();
+  }, [playing, updateSeekProgress]);
 
   const handleVolumeMouseDown = useCallback(
     (e: React.MouseEvent) => {
@@ -838,6 +856,9 @@ export const Video: React.FC<{
             onKeyDownCapture={handleVideoKeyDown}
             onPlay={handlePlay}
             onPause={handlePause}
+            onPlaying={handlePlaying}
+            onWaiting={handleWaiting}
+            onEnded={handlePause}
             onLoadedData={handleLoadedData}
             onProgress={handleProgress}
             onTimeUpdate={handleTimeUpdate}
