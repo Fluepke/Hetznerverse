@@ -10,30 +10,40 @@ class IntersectionObserverWrapper {
   callbacks = {};
   observerBacklog = [];
   observer = null;
+  resizeObserver = null;
 
   connect (options) {
     const onIntersection = (entries) => {
       entries.forEach(entry => {
         const id = entry.target.getAttribute('data-id');
-        if (this.callbacks[id]) {
-          this.callbacks[id](entry);
-        }
+        this.callbacks[id]?.onIntersection(entry);
       });
     };
 
     this.observer = new IntersectionObserver(onIntersection, options);
-    this.observerBacklog.forEach(([ id, node, callback ]) => {
-      this.observe(id, node, callback);
+    this.resizeObserver = new ResizeObserver((entries) => {
+      entries.forEach((entry) => {
+        const id = entry.target.getAttribute('data-id');
+        const height = entry.borderBoxSize?.[0]?.blockSize;
+        if (height > 0) {
+          this.callbacks[id]?.onResize(height);
+        }
+      });
+    });
+
+    this.observerBacklog.forEach(([ id, node, onIntersection, onResize ]) => {
+      this.observe(id, node, onIntersection, onResize);
     });
     this.observerBacklog = [];
   }
 
-  observe (id, node, callback) {
+  observe (id, node, onIntersection, onResize) {
     if (!this.observer) {
-      this.observerBacklog.push([ id, node, callback ]);
+      this.observerBacklog.push([ id, node, onIntersection, onResize ]);
     } else {
-      this.callbacks[id] = callback;
+      this.callbacks[id] = { onIntersection, onResize };
       this.observer.observe(node);
+      this.resizeObserver.observe(node, { box: 'border-box' });
     }
   }
 
@@ -41,6 +51,7 @@ class IntersectionObserverWrapper {
     if (this.observer) {
       delete this.callbacks[id];
       this.observer.unobserve(node);
+      this.resizeObserver.unobserve(node);
     }
   }
 
@@ -48,7 +59,9 @@ class IntersectionObserverWrapper {
     if (this.observer) {
       this.callbacks = {};
       this.observer.disconnect();
+      this.resizeObserver.disconnect();
       this.observer = null;
+      this.resizeObserver = null;
     }
   }
 

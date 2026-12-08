@@ -47,6 +47,7 @@ export default class IntersectionObserverArticle extends Component {
       id,
       this.node,
       this.handleIntersection,
+      this.handleResize,
     );
 
     this.componentMounted = true;
@@ -79,6 +80,13 @@ export default class IntersectionObserverArticle extends Component {
     this.setState(this.updateStateAfterIntersection);
   };
 
+  handleResize = (height) => {
+    // The inline height belongs to the placeholder. Keep the last real measurement.
+    if (this.node && !this.node.style.height) {
+      this.measuredHeight = height;
+    }
+  };
+
   updateStateAfterIntersection = (prevState) => {
     if (prevState.isIntersecting !== false && !this.entry.isIntersecting) {
       scheduleIdleTask(this.hideIfNotIntersecting);
@@ -90,10 +98,12 @@ export default class IntersectionObserverArticle extends Component {
   };
 
   calculateHeight = () => {
+    if (!this.componentMounted) {
+      return;
+    }
+
     const { onHeightChange, saveHeightKey, id } = this.props;
-    // save the height of the fully-rendered element (this is expensive
-    // on Chrome, where we need to fall back to getBoundingClientRect)
-    this.height = getRectFromEntry(this.entry).height;
+    this.height = this.measuredHeight ?? getRectFromEntry(this.entry).height;
 
     if (onHeightChange && saveHeightKey) {
       onHeightChange(saveHeightKey, id, this.height);
@@ -124,7 +134,7 @@ export default class IntersectionObserverArticle extends Component {
       return null;
     }
 
-    return `${this.height || cachedHeight}px`;
+    return `${this.measuredHeight || this.height || cachedHeight}px`;
   }
 
   render () {
