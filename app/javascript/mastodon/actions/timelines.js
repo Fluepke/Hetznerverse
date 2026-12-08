@@ -35,6 +35,15 @@ export const TIMELINE_NON_STATUS_MARKERS = [
   TIMELINE_PINNED_VIEW_ALL,
 ];
 
+const homeTimelinePath = '/api/v1/timelines/home';
+let initialHomeRequest;
+
+export function prefetchHomeTimeline() {
+  // Start the request while the app loads its locale. A failed prefetch
+  // falls back to the normal request once the timeline is ready.
+  initialHomeRequest ??= api().get(homeTimelinePath, { params: { exclude_direct: true } }).catch(() => null);
+}
+
 export const loadPending = timeline => ({
   type: TIMELINE_LOAD_PENDING,
   timeline,
@@ -115,7 +124,15 @@ export function expandTimeline(timelineId, path, params = {}) {
     dispatch(expandTimelineRequest(timelineId, isLoadingMore));
 
     try {
-      const response = await api().get(path, { params });
+      let response;
+      if (path === homeTimelinePath) {
+        const prefetched = initialHomeRequest;
+        initialHomeRequest = undefined;
+        if (!isLoadingMore && !isLoadingRecent && params.exclude_direct && prefetched) {
+          response = await prefetched;
+        }
+      }
+      response ??= await api().get(path, { params });
       const next = getLinks(response).refs.find(link => link.rel === 'next');
 
       dispatch(importFetchedStatuses(response.data));
@@ -155,7 +172,7 @@ export function fillTimelineGaps(timelineId, path, params = {}) {
   };
 }
 
-export const expandHomeTimeline            = ({ maxId } = {}) => expandTimeline('home', '/api/v1/timelines/home', { max_id: maxId, exclude_direct: true });
+export const expandHomeTimeline            = ({ maxId } = {}) => expandTimeline('home', homeTimelinePath, { max_id: maxId, exclude_direct: true });
 export const expandPublicTimeline          = ({ maxId, onlyMedia, onlyRemote } = {}) => expandTimeline(`public${onlyRemote ? ':remote' : ''}${onlyMedia ? ':media' : ''}`, '/api/v1/timelines/public', { remote: !!onlyRemote, max_id: maxId, only_media: !!onlyMedia });
 export const expandCommunityTimeline       = ({ maxId, onlyMedia } = {}) => expandTimeline(`community${onlyMedia ? ':media' : ''}`, '/api/v1/timelines/public', { local: true, max_id: maxId, only_media: !!onlyMedia });
 export const expandAccountTimeline         = (accountId, { maxId, withReplies, tagged } = {}) => expandTimeline(`account:${accountId}${withReplies ? ':with_replies' : ''}${tagged ? `:${tagged}` : ''}`, `/api/v1/accounts/${accountId}/statuses`, { exclude_replies: !withReplies, exclude_reblogs: withReplies, tagged, max_id: maxId });
@@ -173,7 +190,7 @@ export const expandHashtagTimeline         = (hashtag, { maxId, tags, local } = 
   });
 };
 
-export const fillHomeTimelineGaps      = () => fillTimelineGaps('home', '/api/v1/timelines/home', { exclude_direct: true });
+export const fillHomeTimelineGaps      = () => fillTimelineGaps('home', homeTimelinePath, { exclude_direct: true });
 export const fillPublicTimelineGaps    = ({ onlyMedia, onlyRemote } = {}) => fillTimelineGaps(`public${onlyRemote ? ':remote' : ''}${onlyMedia ? ':media' : ''}`, '/api/v1/timelines/public', { remote: !!onlyRemote, only_media: !!onlyMedia });
 export const fillCommunityTimelineGaps = ({ onlyMedia } = {}) => fillTimelineGaps(`community${onlyMedia ? ':media' : ''}`, '/api/v1/timelines/public', { local: true, only_media: !!onlyMedia });
 export const fillListTimelineGaps      = (id) => fillTimelineGaps(`list:${id}`, `/api/v1/timelines/list/${id}`, {});

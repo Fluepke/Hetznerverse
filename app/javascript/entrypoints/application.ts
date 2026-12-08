@@ -1,8 +1,19 @@
+import { prefetchHomeTimeline } from 'mastodon/actions/timelines';
+import { forceSingleColumn, getAccessToken, me } from 'mastodon/initial_state';
 import { loadLocale } from 'mastodon/locales';
 import main from 'mastodon/main';
 import { loadPolyfills } from 'mastodon/polyfills';
 
 import '../styles/fonts/inter-app.scss';
+
+if (
+  me &&
+  forceSingleColumn &&
+  getAccessToken() &&
+  ['/', '/home', '/timelines/home'].includes(window.location.pathname)
+) {
+  prefetchHomeTimeline();
+}
 
 loadPolyfills()
   .then(loadLocale)
