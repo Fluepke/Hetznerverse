@@ -104,7 +104,11 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
         switch (data.event) {
         case 'update':
           // @ts-expect-error
-          dispatch(updateTimeline(timelineId, JSON.parse(data.payload), { accept: options.accept, bogusQuotePolicy }));
+          dispatch(updateTimeline(timelineId, JSON.parse(data.payload), {
+            accept: options.accept,
+            bogusQuotePolicy,
+            batch: timelineId === 'home',
+          }));
           break;
         case 'status.update':
           // @ts-expect-error

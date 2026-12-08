@@ -1,3 +1,4 @@
+import { SHOULD_AUTOBATCH } from '@reduxjs/toolkit';
 import { Map as ImmutableMap, List as ImmutableList } from 'immutable';
 
 import api, { getLinks } from 'mastodon/api';
@@ -5,7 +6,6 @@ import { compareId } from 'mastodon/compare_id';
 import { usePendingItems as preferPendingItems } from 'mastodon/initial_state';
 
 import { importFetchedStatus, importFetchedStatuses } from './importer';
-import { submitMarkers } from './markers';
 import { isNonStatusId, timelineDelete } from './timelines_typed';
 
 export { disconnectTimeline } from './timelines_typed';
@@ -50,7 +50,14 @@ export const loadPending = timeline => ({
   timeline,
 });
 
-export function updateTimeline(timeline, status, { accept = undefined, bogusQuotePolicy = false } = {}) {
+/**
+ * @param {string} timeline
+ * @param {import('../api_types/statuses').ApiStatusJSON} status
+ * @param {{ accept?: (status: object) => boolean, bogusQuotePolicy?: boolean, batch?: boolean }} [options]
+ */
+export function updateTimeline(timeline, status, options = {}) {
+  const { accept, bogusQuotePolicy = false, batch = false } = options;
+
   return (dispatch, getState) => {
     if (typeof accept === 'function' && !accept(status)) {
       return;
@@ -63,18 +70,17 @@ export function updateTimeline(timeline, status, { accept = undefined, bogusQuot
       return;
     }
 
-    dispatch(importFetchedStatus(status, { bogusQuotePolicy }));
+    // Let streamed arrivals share a subscriber notification while Redux
+    // applies each post and its entities immediately and in arrival order.
+    dispatch(importFetchedStatus(status, { bogusQuotePolicy, batch }));
 
     dispatch({
       type: TIMELINE_UPDATE,
       timeline,
       status,
       usePendingItems: preferPendingItems,
+      ...(batch && { meta: { [SHOULD_AUTOBATCH]: true } }),
     });
-
-    if (timeline === 'home') {
-      dispatch(submitMarkers());
-    }
   };
 }
 
@@ -160,10 +166,6 @@ export function expandTimeline(timelineId, path, params = {}) {
         if (fittingIndex !== -1) {
           dispatch(insertIntoTimeline(timelineId, TIMELINE_SUGGESTIONS, Math.max(1, fittingIndex)));
         }
-      }
-
-      if (timelineId === 'home') {
-        dispatch(submitMarkers());
       }
     } catch(error) {
       dispatch(expandTimelineFail(timelineId, error, isLoadingMore));
