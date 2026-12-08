@@ -270,22 +270,35 @@ class ScrollableList extends PureComponent {
     };
   });
 
+  getArticleElement = lruMemoize((saveHeightKey, cachedMediaWidth, setSize) => {
+    const cloneChild = this.getArticleChild(cachedMediaWidth);
+    // Keep article props stable when paging appends more children.
+    const articles = new WeakMap();
+    return (child, index) => {
+      let article = articles.get(child);
+      if (article?.props.index !== index) {
+        article = (
+          <IntersectionObserverArticleContainer
+            key={child.key}
+            id={child.key}
+            index={index}
+            setSize={setSize}
+            intersectionObserverWrapper={this.intersectionObserverWrapper}
+            saveHeightKey={saveHeightKey}
+          >
+            {cloneChild(child)}
+          </IntersectionObserverArticleContainer>
+        );
+        articles.set(child, article);
+      }
+      return article;
+    };
+  });
+
   getArticles = lruMemoize((children, saveHeightKey, cachedMediaWidth, canPage) => {
     // A paginated feed does not know its total until the last page arrives.
     const setSize = canPage ? -1 : Children.count(children);
-    const cloneChild = this.getArticleChild(cachedMediaWidth);
-    return Children.map(children, (child, index) => (
-      <IntersectionObserverArticleContainer
-        key={child.key}
-        id={child.key}
-        index={index}
-        setSize={setSize}
-        intersectionObserverWrapper={this.intersectionObserverWrapper}
-        saveHeightKey={saveHeightKey}
-      >
-        {cloneChild(child)}
-      </IntersectionObserverArticleContainer>
-    ));
+    return Children.map(children, this.getArticleElement(saveHeightKey, cachedMediaWidth, setSize));
   });
 
   render () {
