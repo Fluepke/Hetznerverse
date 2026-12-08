@@ -143,11 +143,13 @@ export function fillTimelineGaps(timelineId, path, params = {}) {
   return async (dispatch, getState) => {
     const timeline = getState().getIn(['timelines', timelineId], ImmutableMap());
     const items = timeline.get('items');
-    const nullIndexes = items.map((statusId, index) => statusId === null ? index : null);
-    const gaps = nullIndexes.map(index => index > 0 ? items.get(index - 1) : null);
+    const gaps = items.entrySeq()
+      .filter(([, statusId]) => statusId === TIMELINE_GAP)
+      .take(2)
+      .map(([index]) => index > 0 ? items.get(index - 1) : null);
 
     // Only expand at most two gaps to avoid doing too many requests
-    for (const maxId of gaps.take(2)) {
+    for (const maxId of gaps) {
       await dispatch(expandTimeline(timelineId, path, { ...params, maxId }));
     }
   };
