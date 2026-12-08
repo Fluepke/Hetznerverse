@@ -36,6 +36,7 @@ import {
   getDescendantsIds,
 } from '@/mastodon/selectors/contexts';
 import { useAppDispatch, useAppSelector } from '@/mastodon/store';
+import { getStatusSearchText } from '@/mastodon/utils/status_search_text';
 
 import { BundleColumnError } from '../ui/components/bundle_column_error';
 import { useColumnsContext } from '../ui/util/columns_context';
@@ -179,11 +180,9 @@ export const StatusPage: React.FC = () => {
     );
 
   const accountName = account.display_name || account.username;
+  const searchText = getStatusSearchText(status);
   const titleText =
-    !!status.search_index &&
-    (status.search_index.length > 30
-      ? `${status.search_index.slice(0, 30)}…`
-      : status.search_index);
+    searchText && (searchText.length > 30 ? `${searchText.slice(0, 30)}…` : searchText);
 
   const pageTitle = titleText
     ? `${accountName}: "${titleText}"`

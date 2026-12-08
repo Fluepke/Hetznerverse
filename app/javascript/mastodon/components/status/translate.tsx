@@ -6,6 +6,7 @@ import { useIdentity } from '@/mastodon/identity_context';
 import { languages as preloadedLanguages } from '@/mastodon/initial_state';
 import type { AnyStatusShape } from '@/mastodon/models/status';
 import { useAppSelector } from '@/mastodon/store';
+import { getStatusSearchText } from '@/mastodon/utils/status_search_text';
 
 import { Button } from '../button';
 
@@ -26,8 +27,8 @@ export const TranslateButton: React.FC<{
   if (
     !signedIn ||
     !['public', 'unlisted'].includes(status.visibility) ||
-    status.search_index?.trim().length === 0 ||
-    !targetLanguages?.includes(intl.locale.replace(/[_-].*/, ''))
+    !targetLanguages?.includes(intl.locale.replace(/[_-].*/, '')) ||
+    getStatusSearchText(status)?.trim().length === 0
   ) {
     return null;
   }

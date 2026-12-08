@@ -10,8 +10,7 @@ import type {
   MediaAttachmentShape,
   StatusShape,
 } from '@/mastodon/models/status';
-
-const domParser = new DOMParser();
+import { statusSearchHtml } from '@/mastodon/utils/status_search_text';
 
 export function normalizeStatus(
   status: ApiStatusJSON,
@@ -78,6 +77,7 @@ export function normalizeStatus(
     normalOldStatus.spoiler_text === normalStatus.spoiler_text
   ) {
     normalStatus.search_index = normalOldStatus.search_index;
+    normalStatus.search_index_html = normalOldStatus.search_index_html;
     normalStatus.contentHtml = normalOldStatus.contentHtml;
     normalStatus.spoilerHtml = normalOldStatus.spoilerHtml;
     normalStatus.spoiler_text = normalOldStatus.spoiler_text;
@@ -99,21 +99,7 @@ export function normalizeStatus(
     }
 
     const spoilerText = normalStatus.spoiler_text ?? '';
-    const searchContent = [spoilerText, status.content]
-      .concat(
-        status.poll?.options
-          ? status.poll.options.map((option) => option.title)
-          : [],
-      )
-      .concat(status.media_attachments.map((att) => att.description))
-      .join('\n\n')
-      .replace(/<br\s*\/?>/g, '\n')
-      .replace(/<\/p><p>/g, '\n\n');
-
-    normalStatus.search_index = domParser.parseFromString(
-      searchContent,
-      'text/html',
-    ).documentElement.textContent;
+    normalStatus.search_index_html = statusSearchHtml(status, spoilerText);
     normalStatus.contentHtml = normalStatus.content;
     normalStatus.spoilerHtml = escapeTextContentForBrowser(spoilerText);
     normalStatus.hidden = expandSpoilers

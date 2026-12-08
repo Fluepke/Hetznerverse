@@ -5,6 +5,7 @@ import { StatusAttachments } from '@/mastodon/components/status/attachments';
 import { StatusContent } from '@/mastodon/components/status/content';
 import { VisibilityIcon } from '@/mastodon/components/visibility_icon';
 import { useAccountStatus } from '@/mastodon/hooks/useStatus';
+import { getStatusSearchText } from '@/mastodon/utils/status_search_text';
 
 import Option from './option';
 
@@ -46,7 +47,7 @@ export const StatusCheckBox: React.FC<{
       value={status.id}
       checked={checked}
       onToggle={onToggle}
-      label={status.search_index}
+      label={getStatusSearchText(status)}
       labelComponent={labelComponent}
       multiple
     />

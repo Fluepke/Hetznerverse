@@ -1,16 +1,9 @@
 import escapeTextContentForBrowser from 'escape-html';
 
 import { expandSpoilers } from '../../initial_state';
+import { statusSearchHtml } from '../../utils/status_search_text';
 
 import { importCustomEmoji } from './emoji';
-
-const domParser = new DOMParser();
-
-export function searchTextFromRawStatus (status) {
-  const spoilerText   = status.spoiler_text || '';
-  const searchContent = ([spoilerText, status.content].concat((status.poll && status.poll.options) ? status.poll.options.map(option => option.title) : [])).concat(status.media_attachments.map(att => att.description)).join('\n\n').replace(/<br\s*\/?>/g, '\n').replace(/<\/p><p>/g, '\n\n');
-  return domParser.parseFromString(searchContent, 'text/html').documentElement.textContent;
-}
 
 export function normalizeFilterResult(result) {
   const normalResult = { ...result };
@@ -72,6 +65,7 @@ export function normalizeStatus(status, normalOldStatus, { bogusQuotePolicy = fa
   // already in the reducer
   if (normalOldStatus && normalOldStatus.get('content') === normalStatus.content && normalOldStatus.get('spoiler_text') === normalStatus.spoiler_text) {
     normalStatus.search_index = normalOldStatus.get('search_index');
+    normalStatus.search_index_html = normalOldStatus.get('search_index_html');
     normalStatus.contentHtml = normalOldStatus.get('contentHtml');
     normalStatus.spoilerHtml = normalOldStatus.get('spoilerHtml');
     normalStatus.spoiler_text = normalOldStatus.get('spoiler_text');
@@ -89,9 +83,7 @@ export function normalizeStatus(status, normalOldStatus, { bogusQuotePolicy = fa
     }
 
     const spoilerText   = normalStatus.spoiler_text || '';
-    const searchContent = ([spoilerText, status.content].concat((status.poll && status.poll.options) ? status.poll.options.map(option => option.title) : [])).concat(status.media_attachments.map(att => att.description)).join('\n\n').replace(/<br\s*\/?>/g, '\n').replace(/<\/p><p>/g, '\n\n');
-
-    normalStatus.search_index = domParser.parseFromString(searchContent, 'text/html').documentElement.textContent;
+    normalStatus.search_index_html = statusSearchHtml(status, spoilerText);
     normalStatus.contentHtml  = normalStatus.content;
     normalStatus.spoilerHtml  = escapeTextContentForBrowser(spoilerText);
     normalStatus.hidden       = expandSpoilers ? false : spoilerText.length > 0 || normalStatus.sensitive;

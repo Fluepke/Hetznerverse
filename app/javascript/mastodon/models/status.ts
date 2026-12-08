@@ -61,6 +61,7 @@ export interface StatusShape {
   in_reply_to_account_id?: string;
   in_reply_to_id?: string;
   search_index?: string;
+  search_index_html?: string;
   spoilerHtml?: string;
   spoiler_text?: string;
 
