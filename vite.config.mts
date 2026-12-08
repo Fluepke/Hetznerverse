@@ -49,6 +49,8 @@ export const config: UserConfigFnPromise = async ({ mode, command }) => {
     outDirName = 'packs';
   }
   const outDir = path.resolve('public', outDirName);
+  const entrypoints = await findEntrypoints();
+  let applicationOnlyModules = new Set<string>();
 
   return {
     root: jsRoot,
@@ -139,8 +141,26 @@ export const config: UserConfigFnPromise = async ({ mode, command }) => {
       assetsInlineLimit: (filePath, _) =>
         /\.woff2?$/.exec(filePath) ? false : undefined,
       rolldownOptions: {
-        input: await findEntrypoints(),
+        input: entrypoints,
         output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'application-shared',
+                minShareCount: 2,
+                maxModuleSize: 6 * 1024,
+                maxSize: 96 * 1024,
+                includeDependenciesRecursively: false,
+                test(id) {
+                  return (
+                    id.startsWith(`${jsRoot}/`) &&
+                    /(?:\.[jt]sx?|\.svg\?react)$/.test(id) &&
+                    applicationOnlyModules.has(id)
+                  );
+                },
+              },
+            ],
+          },
           chunkFileNames({ facadeModuleId, name }) {
             if (!facadeModuleId) {
               return '[name]-[hash].js';
@@ -192,6 +212,35 @@ export const config: UserConfigFnPromise = async ({ mode, command }) => {
       format: 'es',
     },
     plugins: [
+      {
+        name: 'mastodon:application-shared-modules',
+        apply: 'build',
+        buildEnd(error) {
+          const applicationEntry = entrypoints.application;
+          if (
+            error ||
+            !applicationEntry ||
+            !this.getModuleInfo(applicationEntry)
+          )
+            return;
+          const getModuleInfo = (id: string) => this.getModuleInfo(id);
+          // Group small modules the web app already needs during startup.
+          // Keep the other entrypoints' static dependencies out of this group.
+          applicationOnlyModules = collectStaticModules(
+            [applicationEntry],
+            getModuleInfo,
+          );
+          const otherModules = collectStaticModules(
+            Object.values(entrypoints).filter(
+              (entry) => entry !== applicationEntry,
+            ),
+            getModuleInfo,
+          );
+          for (const module of otherModules) {
+            applicationOnlyModules.delete(module);
+          }
+        },
+      },
       react(),
       babel({
         presets: [removePropTypesPreset],
@@ -231,6 +280,21 @@ export const config: UserConfigFnPromise = async ({ mode, command }) => {
     ],
   } satisfies UserConfig;
 };
+
+function collectStaticModules(
+  entrypoints: string[],
+  getModuleInfo: (id: string) => {
+    importedIds: string[];
+  } | null,
+) {
+  const modules = new Set(entrypoints);
+  for (const id of modules) {
+    const info = getModuleInfo(id);
+    if (!info) continue;
+    for (const dependency of info.importedIds) modules.add(dependency);
+  }
+  return modules;
+}
 
 async function findEntrypoints() {
   const entrypoints: Record<string, string> = {
