@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 
 const normalizeFrequencies = (arr: Float32Array): number[] => {
   return [...arr].map((value: number) => {
@@ -14,47 +14,33 @@ interface AudioVisualiserOptions {
   audioContextRef: React.RefObject<AudioContext | null>;
   sourceRef: React.RefObject<MediaElementAudioSourceNode | null>;
   numBands: number;
+  playing: boolean;
 }
 
 export const useAudioVisualizer = ({
   audioContextRef,
   sourceRef,
   numBands,
+  playing,
 }: AudioVisualiserOptions) => {
-  const analyzerRef = useRef<AnalyserNode>(null);
-
-  const [frequencyBands, setFrequencyBands] = useState<number[]>(
-    new Array(numBands).fill(0),
+  const idleBands = useMemo(
+    () => new Array<number>(numBands).fill(0),
+    [numBands],
   );
+  const [frequencyBands, setFrequencyBands] = useState(idleBands);
 
   useEffect(() => {
-    if (audioContextRef.current) {
-      analyzerRef.current = audioContextRef.current.createAnalyser();
-      analyzerRef.current.smoothingTimeConstant = 0.6;
-      analyzerRef.current.fftSize = 2048;
-    }
-  }, [audioContextRef]);
-
-  useEffect(() => {
-    if (analyzerRef.current && sourceRef.current) {
-      sourceRef.current.connect(analyzerRef.current);
-    }
-    const currentSource = sourceRef.current;
-
-    return () => {
-      if (currentSource && analyzerRef.current) {
-        currentSource.disconnect(analyzerRef.current);
-      }
-    };
-  }, [audioContextRef, sourceRef]);
-
-  useEffect(() => {
-    const analyzer = analyzerRef.current;
     const context = audioContextRef.current;
+    const source = sourceRef.current;
 
-    if (!analyzer || !context) {
+    if (!playing || !context || !source) {
       return;
     }
+
+    const analyzer = context.createAnalyser();
+    analyzer.smoothingTimeConstant = 0.6;
+    analyzer.fftSize = 2048;
+    source.connect(analyzer);
 
     const bufferLength = analyzer.frequencyBinCount;
     const frequencyData = new Float32Array(bufferLength);
@@ -82,8 +68,9 @@ export const useAudioVisualizer = ({
 
     return () => {
       clearInterval(updateInterval);
+      source.disconnect(analyzer);
     };
-  }, [numBands, audioContextRef]);
+  }, [numBands, audioContextRef, sourceRef, playing]);
 
-  return frequencyBands;
+  return playing ? frequencyBands : idleBands;
 };

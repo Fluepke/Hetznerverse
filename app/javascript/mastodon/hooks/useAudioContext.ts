@@ -20,54 +20,64 @@ export const useAudioContext = ({ audioElementRef }: AudioContextOptions) => {
 
   useEffect(() => {
     clearTimeout(cleanupTimeoutRef.current);
-    cleanupTimeoutRef.current = undefined;
-
-    if (!audioElementRef.current || typeof AudioContext === 'undefined') {
-      return;
-    }
-
-    const context = audioContextRef.current ?? new AudioContext();
-    const source =
-      sourceRef.current ??
-      context.createMediaElementSource(audioElementRef.current);
-
-    const gainNode = gainNodeRef.current ?? context.createGain();
-    gainNode.connect(context.destination);
-    source.connect(gainNode);
-
-    audioContextRef.current = context;
-    gainNodeRef.current = gainNode;
-    sourceRef.current = source;
 
     return () => {
-      source.disconnect(gainNode);
-      gainNode.disconnect();
-      if (context.state !== 'closed') {
-        void context.suspend();
-      }
+      const context = audioContextRef.current;
+      if (!context) return;
+
+      // Allow React to reconnect the effects for the same media element.
       cleanupTimeoutRef.current = setTimeout(() => {
-        if (context.state !== 'closed') {
-          void context.close();
-        }
         audioContextRef.current = null;
         gainNodeRef.current = null;
         sourceRef.current = null;
-        cleanupTimeoutRef.current = undefined;
+        if (context.state !== 'closed') {
+          void context.close().catch((error: unknown) => {
+            console.error('Could not close the audio context', error);
+          });
+        }
       }, 0);
     };
-  }, [audioElementRef]);
+  }, []);
 
   const playAudio = useCallback(() => {
-    if (audioContextRef.current && audioElementRef.current) {
-      void audioElementRef.current.play();
-      void audioContextRef.current.resume();
+    const audio = audioElementRef.current;
+    if (!audio) return;
+
+    if (!audioContextRef.current && typeof AudioContext !== 'undefined') {
+      const context = new AudioContext();
+      const gain = context.createGain();
+      const source = context.createMediaElementSource(audio);
+      gain.gain.value = audio.muted ? 0 : audio.volume;
+      source.connect(gain);
+      gain.connect(context.destination);
+      audioContextRef.current = context;
+      gainNodeRef.current = gain;
+      sourceRef.current = source;
+    }
+
+    void audio.play().catch((error: unknown) => {
+      if (
+        error instanceof DOMException &&
+        ['AbortError', 'NotAllowedError'].includes(error.name)
+      )
+        return;
+      console.error('Could not play audio', error);
+    });
+    const context = audioContextRef.current;
+    if (context?.state === 'suspended') {
+      void context.resume().catch((error: unknown) => {
+        console.error('Could not resume the audio context', error);
+      });
     }
   }, [audioElementRef]);
 
   const pauseAudio = useCallback(() => {
-    if (audioContextRef.current && audioElementRef.current) {
-      audioElementRef.current.pause();
-      void audioContextRef.current.suspend();
+    audioElementRef.current?.pause();
+    const context = audioContextRef.current;
+    if (context?.state === 'running') {
+      void context.suspend().catch((error: unknown) => {
+        console.error('Could not suspend the audio context', error);
+      });
     }
   }, [audioElementRef]);
 

@@ -98,6 +98,7 @@ export const Audio: React.FC<{
   const [currentTime, setCurrentTime] = useState(0);
   const [loadedDuration, setDuration] = useState(duration ?? 0);
   const [paused, setPaused] = useState(true);
+  const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
   const [volume, setVolume] = useState(0.5);
   const [hovered, setHovered] = useState(false);
@@ -117,6 +118,7 @@ export const Audio: React.FC<{
     audioContextRef,
     sourceRef,
     numBands: 3,
+    playing,
   });
 
   const [style, spring] = useSpring(() => ({
@@ -185,28 +187,29 @@ export const Audio: React.FC<{
     }
   }, [pauseAudio, revealed]);
 
+  const updateSeekProgress = useCallback(() => {
+    const audio = audioRef.current;
+    if (audio && audio.duration > 0) {
+      void spring.start({
+        progress: `${(audio.currentTime / audio.duration) * 100}%`,
+        config: config.stiff,
+      });
+    }
+  }, [spring]);
+
   useEffect(() => {
-    let nextFrame: ReturnType<typeof requestAnimationFrame>;
+    if (!playing) return;
 
     const updateProgress = () => {
-      nextFrame = requestAnimationFrame(() => {
-        if (audioRef.current && audioRef.current.duration > 0) {
-          void spring.start({
-            progress: `${(audioRef.current.currentTime / audioRef.current.duration) * 100}%`,
-            config: config.stiff,
-          });
-        }
-
-        updateProgress();
-      });
+      updateSeekProgress();
+      nextFrame = requestAnimationFrame(updateProgress);
     };
-
-    updateProgress();
+    let nextFrame = requestAnimationFrame(updateProgress);
 
     return () => {
       cancelAnimationFrame(nextFrame);
     };
-  }, [spring]);
+  }, [playing, updateSeekProgress]);
 
   const togglePlay = useCallback(() => {
     if (!audioRef.current) {
@@ -226,7 +229,20 @@ export const Audio: React.FC<{
 
   const handlePause = useCallback(() => {
     setPaused(true);
+    setPlaying(false);
   }, []);
+
+  const handlePlaying = useCallback(() => {
+    setPlaying(true);
+  }, []);
+  const handleWaiting = useCallback(() => {
+    setPlaying(false);
+  }, []);
+  const handleEnded = useCallback(() => {
+    handlePause();
+    pauseAudio();
+    updateSeekProgress();
+  }, [handlePause, pauseAudio, updateSeekProgress]);
 
   const handleProgress = useCallback(() => {
     if (!audioRef.current) {
@@ -263,7 +279,8 @@ export const Audio: React.FC<{
     }
 
     setCurrentTime(audioRef.current.currentTime);
-  }, [setCurrentTime]);
+    if (!playing) updateSeekProgress();
+  }, [playing, updateSeekProgress]);
 
   const toggleMute = useCallback(() => {
     if (!audioRef.current) {
@@ -559,6 +576,9 @@ export const Audio: React.FC<{
         preload={startPlaying ? 'auto' : 'none'}
         onPlay={handlePlay}
         onPause={handlePause}
+        onPlaying={handlePlaying}
+        onWaiting={handleWaiting}
+        onEnded={handleEnded}
         onProgress={handleProgress}
         onLoadedData={handleLoadedData}
         onCanPlayThrough={handleCanPlayThrough}
