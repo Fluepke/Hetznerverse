@@ -3,8 +3,6 @@ import { Component, cloneElement, Children } from 'react';
 
 import { Switch, Route, useLocation } from 'react-router-dom';
 
-import StackTrace from 'stacktrace-js';
-
 import Bundle from '../components/bundle';
 import { BundleColumnError } from '../components/bundle_column_error';
 import { ColumnLoading } from '../components/column_loading';
@@ -59,11 +57,16 @@ export class WrappedRoute extends Component {
   };
 
   componentDidCatch (error) {
-    StackTrace.fromError(error).then(stackframes => {
-      this.setState({ stacktrace: error.toString() + '\n' + stackframes.map(frame => frame.toString()).join('\n') });
-    }).catch(err => {
-      console.error(err);
-    });
+    this.setState({ stacktrace: error.stack || error.toString() });
+
+    void import('stacktrace-js')
+      .then(({ default: StackTrace }) => StackTrace.fromError(error))
+      .then(stackframes => {
+        this.setState({ stacktrace: error.toString() + '\n' + stackframes.map(frame => frame.toString()).join('\n') });
+      })
+      .catch(err => {
+        console.error(err);
+      });
   }
 
   renderComponent = ({ match }) => {

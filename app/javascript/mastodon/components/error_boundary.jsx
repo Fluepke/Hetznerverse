@@ -5,8 +5,6 @@ import { FormattedMessage } from 'react-intl';
 
 import { Helmet } from '@unhead/react/helmet';
 
-import StackTrace from 'stacktrace-js';
-
 import { version, source_url } from 'mastodon/initial_state';
 
 export default class ErrorBoundary extends PureComponent {
@@ -32,15 +30,16 @@ export default class ErrorBoundary extends PureComponent {
       mappedStackTrace: undefined,
     });
 
-    StackTrace.fromError(error).then((stackframes) => {
-      this.setState({
-        mappedStackTrace: stackframes.map((sf) => sf.toString()).join('\n'),
+    void import('stacktrace-js')
+      .then(({ default: StackTrace }) => StackTrace.fromError(error))
+      .then((stackframes) => {
+        this.setState({
+          mappedStackTrace: stackframes.map((sf) => sf.toString()).join('\n'),
+        });
+      })
+      .catch(() => {
+        // The raw error and stack are still available if symbolication fails.
       });
-    }).catch(() => {
-      this.setState({
-        mappedStackTrace: undefined,
-      });
-    });
   }
 
   handleCopyStackTrace = () => {
