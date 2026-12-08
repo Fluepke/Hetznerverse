@@ -2,11 +2,14 @@ import { memo, useRef, useEffect } from 'react';
 
 import { decode } from 'blurhash';
 
+import { whenMediaNearViewport } from '@/mastodon/utils/media_viewport';
+
 interface Props extends React.HTMLAttributes<HTMLCanvasElement> {
   hash: string;
   width?: number;
   height?: number;
   dummy?: boolean; // Whether dummy mode is enabled. If enabled, nothing is rendered and canvas left untouched
+  lazyLoad?: boolean;
   children?: never;
 }
 const Blurhash: React.FC<Props> = ({
@@ -14,32 +17,43 @@ const Blurhash: React.FC<Props> = ({
   width = 32,
   height = width,
   dummy = false,
+  lazyLoad = false,
   ...canvasProps
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const hasDrawn = useRef(false);
 
   useEffect(() => {
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-    const canvas = canvasRef.current!;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
 
-    // eslint-disable-next-line no-self-assign
-    canvas.width = canvas.width; // resets canvas
+    if (hasDrawn.current) {
+      canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
+      hasDrawn.current = false;
+    }
 
     if (dummy || !hash) return;
 
-    try {
-      const pixels = decode(hash, width, height);
-      const ctx = canvas.getContext('2d');
-      const imageData = ctx?.createImageData(width, height);
-      imageData?.data.set(pixels);
+    const draw = () => {
+      try {
+        const pixels = decode(hash, width, height);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
 
-      if (imageData) {
-        ctx?.putImageData(imageData, 0, 0);
+        const imageData = ctx.createImageData(width, height);
+        imageData.data.set(pixels);
+        ctx.putImageData(imageData, 0, 0);
+        hasDrawn.current = true;
+      } catch (err) {
+        console.error('Blurhash decoding failure', { err, hash });
       }
-    } catch (err) {
-      console.error('Blurhash decoding failure', { err, hash });
-    }
-  }, [dummy, hash, width, height]);
+    };
+
+    if (lazyLoad) return whenMediaNearViewport(canvas, draw);
+
+    draw();
+    return;
+  }, [dummy, hash, width, height, lazyLoad]);
 
   return (
     <canvas {...canvasProps} ref={canvasRef} width={width} height={height} />
