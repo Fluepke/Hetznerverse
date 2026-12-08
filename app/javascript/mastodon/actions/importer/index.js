@@ -107,6 +107,7 @@ export function importFetchedStatuses(statuses, options = {}) {
         filters: [...filters.values()],
         polls: [...polls.values()],
         statuses: [...normalStatuses.values()],
+        ...(options.timelineUpdate && { timelineUpdate: options.timelineUpdate }),
       });
       dispatch(options.batch ? { ...action, meta: { [SHOULD_AUTOBATCH]: true } } : action);
     }

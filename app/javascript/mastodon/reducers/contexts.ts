@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-dynamic-delete */
 import { createReducer } from '@reduxjs/toolkit';
-import type { Draft, UnknownAction } from '@reduxjs/toolkit';
+import type { Draft } from '@reduxjs/toolkit';
 import type { List as ImmutableList } from 'immutable';
 
 import { timelineDelete } from 'mastodon/actions/timelines_typed';
@@ -13,20 +13,14 @@ import type {
 import type { Status } from 'mastodon/models/status';
 
 import { blockAccountSuccess, muteAccountSuccess } from '../actions/accounts';
+import { importStatusEntities } from '../actions/importer/status_entities';
 import {
   fetchContext,
   completeContextRefresh,
   showPendingReplies,
   clearPendingReplies,
 } from '../actions/statuses';
-import { TIMELINE_UPDATE } from '../actions/timelines';
 import { compareId } from '../compare_id';
-
-interface TimelineUpdateAction extends UnknownAction {
-  timeline: string;
-  status: ApiStatusJSON;
-  usePendingItems: boolean;
-}
 
 interface State {
   inReplyTos: Record<string, string>;
@@ -151,20 +145,6 @@ const filterContexts = (
   deleteFromContexts(state, ownedStatusIds.toArray());
 };
 
-const updateContext = (state: Draft<State>, status: ApiStatusJSON): void => {
-  if (!status.in_reply_to_id) {
-    return;
-  }
-
-  const siblings = (state.replies[status.in_reply_to_id] ??= []);
-
-  state.inReplyTos[status.id] = status.in_reply_to_id;
-
-  if (!siblings.includes(status.id)) {
-    siblings.push(status.id);
-  }
-};
-
 export const contextsReducer = createReducer(initialState, (builder) => {
   builder
     .addCase(fetchContext.fulfilled, (state, action) => {
@@ -215,11 +195,15 @@ export const contextsReducer = createReducer(initialState, (builder) => {
     .addCase(timelineDelete, (state, action) => {
       deleteFromContexts(state, [action.payload.statusId]);
     })
-    .addMatcher(
-      (action: UnknownAction): action is TimelineUpdateAction =>
-        action.type === TIMELINE_UPDATE,
-      (state, action) => {
-        updateContext(state, action.status);
-      },
-    );
+    .addCase(importStatusEntities, (state, action) => {
+      const update = action.payload.timelineUpdate;
+      if (!update?.inReplyToId) return;
+
+      const { inReplyToId, statusId } = update;
+      const siblings = (state.replies[inReplyToId] ??= []);
+      state.inReplyTos[statusId] = inReplyToId;
+      if (!siblings.includes(statusId)) {
+        siblings.push(statusId);
+      }
+    });
 });

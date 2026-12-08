@@ -1,4 +1,3 @@
-import { SHOULD_AUTOBATCH } from '@reduxjs/toolkit';
 import { Map as ImmutableMap, List as ImmutableList } from 'immutable';
 
 import api, { getLinks } from 'mastodon/api';
@@ -10,7 +9,6 @@ import { isNonStatusId, timelineDelete } from './timelines_typed';
 
 export { disconnectTimeline } from './timelines_typed';
 
-export const TIMELINE_UPDATE  = 'TIMELINE_UPDATE';
 export const TIMELINE_CLEAR   = 'TIMELINE_CLEAR';
 
 export const TIMELINE_EXPAND_REQUEST = 'TIMELINE_EXPAND_REQUEST';
@@ -70,17 +68,17 @@ export function updateTimeline(timeline, status, options = {}) {
       return;
     }
 
-    // Let streamed arrivals share a subscriber notification while Redux
-    // applies each post and its entities immediately and in arrival order.
-    dispatch(importFetchedStatus(status, { bogusQuotePolicy, batch }));
-
-    dispatch({
-      type: TIMELINE_UPDATE,
-      timeline,
-      status,
-      usePendingItems: preferPendingItems,
-      ...(batch && { meta: { [SHOULD_AUTOBATCH]: true } }),
-    });
+    // Import the post and link it into the timeline in the same Redux action.
+    dispatch(importFetchedStatus(status, {
+      bogusQuotePolicy,
+      batch,
+      timelineUpdate: {
+        timeline,
+        statusId: status.id,
+        inReplyToId: status.in_reply_to_id,
+        usePendingItems: preferPendingItems,
+      },
+    }));
   };
 }
 

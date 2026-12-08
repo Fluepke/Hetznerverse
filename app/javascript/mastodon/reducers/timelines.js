@@ -6,8 +6,8 @@ import {
   muteAccountSuccess,
   unfollowAccountSuccess
 } from '../actions/accounts';
+import { importStatusEntities } from '../actions/importer/status_entities';
 import {
-  TIMELINE_UPDATE,
   TIMELINE_CLEAR,
   TIMELINE_EXPAND_SUCCESS,
   TIMELINE_EXPAND_REQUEST,
@@ -224,8 +224,10 @@ export default function timelines(state = initialState, action) {
     const ids = ImmutableList(action.statuses.map(status => status.id));
     return expandNormalizedTimeline(state, action.timeline, ids, action.next, action.partial, action.isLoadingRecent, action.usePendingItems, action.resolvedGapAfter);
   }
-  case TIMELINE_UPDATE:
-    return updateTimeline(state, action.timeline, action.status.id, action.usePendingItems);
+  case importStatusEntities.type: {
+    const update = action.payload.timelineUpdate;
+    return update ? updateTimeline(state, update.timeline, update.statusId, update.usePendingItems) : state;
+  }
   case TIMELINE_CLEAR:
     return clearTimeline(state, action.timeline);
   case TIMELINE_SCROLL_TOP:
