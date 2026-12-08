@@ -29,6 +29,7 @@ class Item extends PureComponent {
     size: PropTypes.number.isRequired,
     onClick: PropTypes.func.isRequired,
     displayWidth: PropTypes.number,
+    lazyLoad: PropTypes.bool,
     visible: PropTypes.bool.isRequired,
     autoplay: PropTypes.bool,
   };
@@ -90,7 +91,7 @@ class Item extends PureComponent {
   };
 
   render () {
-    const { attachment, lang, index, size, standalone, displayWidth, visible } = this.props;
+    const { attachment, lang, index, size, standalone, displayWidth, visible, lazyLoad } = this.props;
 
     let badges = [], thumbnail;
 
@@ -148,6 +149,7 @@ class Item extends PureComponent {
             src={previewUrl}
             srcSet={srcSet}
             sizes={sizes}
+            loading={lazyLoad ? 'lazy' : undefined}
             alt={description}
             lang={lang}
             style={{ objectPosition: `${x}% ${y}%` }}
@@ -222,6 +224,7 @@ class MediaGallery extends PureComponent {
     height: PropTypes.number.isRequired,
     onOpenMedia: PropTypes.func.isRequired,
     defaultWidth: PropTypes.number,
+    lazyLoad: PropTypes.bool,
     cacheWidth: PropTypes.func,
     visible: PropTypes.bool,
     autoplay: PropTypes.bool,
@@ -298,7 +301,7 @@ class MediaGallery extends PureComponent {
   }
 
   render () {
-    const { media, lang, sensitive, defaultWidth, autoplay, matchedFilters, showSpoilerButton } = this.props;
+    const { media, lang, sensitive, defaultWidth, autoplay, matchedFilters, showSpoilerButton, lazyLoad } = this.props;
     const { visible } = this.state;
     const width = this.state.width || defaultWidth;
 
@@ -316,9 +319,9 @@ class MediaGallery extends PureComponent {
     const uncached = media.every(attachment => attachment.get('type') === 'unknown');
 
     if (this.isFullSizeEligible()) {
-      children = <Item standalone autoplay={autoplay} onClick={this.handleClick} attachment={media.get(0)} lang={lang} displayWidth={width} visible={visible} />;
+      children = <Item standalone autoplay={autoplay} onClick={this.handleClick} attachment={media.get(0)} lang={lang} displayWidth={width} visible={visible} lazyLoad={lazyLoad} />;
     } else {
-      children = media.map((attachment, i) => <Item key={attachment.get('id')} autoplay={autoplay} onClick={this.handleClick} attachment={attachment} index={i} lang={lang} size={size} displayWidth={width} visible={visible || uncached} />);
+      children = media.map((attachment, i) => <Item key={attachment.get('id')} autoplay={autoplay} onClick={this.handleClick} attachment={attachment} index={i} lang={lang} size={size} displayWidth={width} visible={visible || uncached} lazyLoad={lazyLoad} />);
     }
 
     return (

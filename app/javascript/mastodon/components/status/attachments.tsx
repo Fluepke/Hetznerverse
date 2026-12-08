@@ -98,6 +98,7 @@ type TMediaGallery = React.ComponentClass<
     lang?: string;
     visible?: boolean;
     autoplay?: boolean;
+    lazyLoad?: boolean;
     matchedFilters?: (string | null | undefined)[];
     cacheWidth?: () => void;
     defaultWidth?: number;
@@ -309,6 +310,7 @@ const MediaAttachments: React.FC<{
         height={110}
         onOpenMedia={handleOpenMedia}
         visible={showMedia}
+        lazyLoad
       />
     </MediaAttachmentWrapper>
   );
