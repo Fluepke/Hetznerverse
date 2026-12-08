@@ -128,12 +128,11 @@ const updateTimeline = (state, timeline, statusId, usePendingItems) => {
     return state;
   }
 
-  let newIds = ids;
-
   return state.update(timeline, initialTimeline, map => map.withMutations(mMap => {
     if (!top) mMap.set('unread', unread + 1);
-    if (top && ids.size > 40) newIds = newIds.take(20);
-    mMap.set('items', newIds.unshift(statusId));
+    // The reported scroll position can lag behind the browser during a live
+    // update. Keep the loaded tail, which may contain the post being read.
+    mMap.set('items', ids.unshift(statusId));
   }));
 };
 
