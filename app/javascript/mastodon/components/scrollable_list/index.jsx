@@ -69,21 +69,21 @@ class ScrollableList extends PureComponent {
   intersectionObserverWrapper = new IntersectionObserverWrapper();
 
   handleScroll = throttle(() => {
-    if (this.node) {
-      const scrollTop = this.getScrollTop();
-      const scrollHeight = this.getScrollHeight();
-      const clientHeight = this.getClientHeight();
-      const offset = scrollHeight - scrollTop - clientHeight;
+    if (!this.node) return;
 
-      if (scrollTop > 0 && offset < 400 && this.props.onLoadMore && this.props.hasMore && !this.props.isLoading) {
-        this.props.onLoadMore();
-      }
+    const { onLoadMore, hasMore, isLoading, onScrollToTop, onScroll } = this.props;
+    const canLoadMore = onLoadMore && hasMore && !isLoading;
+    if (!canLoadMore && !onScrollToTop && !onScroll) return;
 
-      if (scrollTop < 100 && this.props.onScrollToTop) {
-        this.props.onScrollToTop();
-      } else if (this.props.onScroll) {
-        this.props.onScroll();
-      }
+    const scrollTop = this.getScrollTop();
+    if (canLoadMore && scrollTop > 0 && this.getScrollHeight() - scrollTop - this.getClientHeight() < 400) {
+      onLoadMore();
+    }
+
+    if (scrollTop < 100 && onScrollToTop) {
+      onScrollToTop();
+    } else if (onScroll) {
+      onScroll();
     }
   }, 150, {
     trailing: true,
