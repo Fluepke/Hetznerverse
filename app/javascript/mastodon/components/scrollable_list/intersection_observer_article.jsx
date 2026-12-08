@@ -5,8 +5,7 @@ import getRectFromEntry from '../../features/ui/util/get_rect_from_entry';
 import scheduleIdleTask from '../../features/ui/util/schedule_idle_task';
 import { Article } from './components';
 
-// Diff these props in the "unrendered" state
-const updateOnPropsForUnrendered = ['id', 'index', 'listLength', 'cachedHeight'];
+const articleProps = ['id', 'index', 'listLength'];
 
 export default class IntersectionObserverArticle extends Component {
 
@@ -26,18 +25,18 @@ export default class IntersectionObserverArticle extends Component {
   };
 
   shouldComponentUpdate (nextProps, nextState) {
-    const isUnrendered = !this.state.isIntersecting && (this.state.isHidden || this.props.cachedHeight);
-    const willBeUnrendered = !nextState.isIntersecting && (nextState.isHidden || nextProps.cachedHeight);
-    if (!!isUnrendered !== !!willBeUnrendered) {
-      // If we're going from rendered to unrendered (or vice versa) then update
+    const isUnrendered = !this.state.isIntersecting && (this.state.isHidden || !!this.props.cachedHeight);
+    const willBeUnrendered = !nextState.isIntersecting && (nextState.isHidden || !!nextProps.cachedHeight);
+    if (isUnrendered !== willBeUnrendered || articleProps.some(prop => nextProps[prop] !== this.props[prop])) {
       return true;
     }
-    // If we are and remain hidden, diff based on props
+
     if (isUnrendered) {
-      return !updateOnPropsForUnrendered.every(prop => nextProps[prop] === this.props[prop]);
+      return nextProps.cachedHeight !== this.props.cachedHeight;
     }
-    // Else, assume the children have changed
-    return true;
+
+    // Height-cache updates do not change the rendered contents of a visible post.
+    return nextProps.children !== this.props.children;
   }
 
   componentDidMount () {
