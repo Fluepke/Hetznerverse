@@ -63,16 +63,20 @@ export interface HTMLToStringOptions<
 
 let uniqueIdCounter = 0;
 
+export function parseHtmlFragment(html: string) {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  return template.content;
+}
+
 export function htmlStringToComponents<Arg extends Record<string, unknown>>(
   htmlString: string,
   options: HTMLToStringOptions<Arg> = {},
+  fragment = parseHtmlFragment(htmlString),
 ) {
-  const wrapper = document.createElement('template');
-  wrapper.innerHTML = htmlString;
-
   const rootChildren: Awaited<React.ReactNode>[] = [];
   const queue: QueueItem[] = [
-    { node: wrapper.content, parent: rootChildren, depth: 0 },
+    { node: fragment, parent: rootChildren, depth: 0 },
   ];
 
   const {

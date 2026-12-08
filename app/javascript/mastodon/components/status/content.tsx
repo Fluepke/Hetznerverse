@@ -24,6 +24,7 @@ export const StatusContent: React.FC<
   {
     status: Omit<StatusShape | ExpandedStatusShape, 'reblog'>;
     statusContent?: string;
+    htmlFragment?: DocumentFragment;
     onTranslate?: () => void;
     onReadMore?: () => void;
     collapsible?: boolean;
@@ -31,6 +32,7 @@ export const StatusContent: React.FC<
 > = ({
   status,
   statusContent,
+  htmlFragment,
   onTranslate,
   onReadMore,
   collapsible,
@@ -83,6 +85,7 @@ export const StatusContent: React.FC<
             className={classes.text}
             lang={language}
             htmlString={text}
+            htmlFragment={htmlFragment}
             extraEmojis={status.emojis}
             {...htmlHandlers}
           />

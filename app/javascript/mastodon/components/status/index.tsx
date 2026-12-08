@@ -7,6 +7,7 @@ import type { Merge } from 'type-fest';
 import { showStatsInFeed } from '@/mastodon/initial_state';
 import { selectStatusLoadingState } from '@/mastodon/selectors/statuses';
 import { createAppSelector, useAppSelector } from '@/mastodon/store';
+import { parseHtmlFragment } from '@/mastodon/utils/html';
 
 import type {
   HotkeyHandlerFunction,
@@ -68,6 +69,10 @@ const selectStatusReblog = createAppSelector(
   },
 );
 
+// These elements can be handled differently by document and fragment parsing.
+const contextSensitiveHtml =
+  /<\/?(?:html|head|body|table|tbody|thead|tfoot|tr|td|th|caption|colgroup|col|template|select|optgroup|option|noscript)\b/i;
+
 export const Status = memo(function Status({
   id,
   muted,
@@ -94,16 +99,29 @@ export const Status = memo(function Status({
   const statusId = status?.id;
 
   // Display
-  const screenReaderText = useTextForScreenReader({
-    status: hidden ? undefined : status,
-    reblogAcct: parent?.account.acct,
-    isQuote: isQuotedPost,
-  });
   const { statusContent, hashtagsInBar = [] } = useMemo(
     (): Partial<ReturnType<typeof computeHashtagBarForStatus>> =>
       status && !hidden ? computeHashtagBarForStatus(status) : {},
     [hidden, status],
   );
+  const originalHtml = status?.translation?.contentHtml ?? status?.contentHtml;
+  const htmlFragment = useMemo(
+    () =>
+      !hidden &&
+      !status?.hidden &&
+      originalHtml &&
+      statusContent === originalHtml &&
+      !contextSensitiveHtml.test(originalHtml)
+        ? parseHtmlFragment(originalHtml)
+        : undefined,
+    [hidden, originalHtml, status?.hidden, statusContent],
+  );
+  const screenReaderText = useTextForScreenReader({
+    status: hidden ? undefined : status,
+    htmlFragment,
+    reblogAcct: parent?.account.acct,
+    isQuote: isQuotedPost,
+  });
   const contentWrapperId = useId();
 
   const isNextReplyingToMe = useAppSelector(
@@ -232,6 +250,7 @@ export const Status = memo(function Status({
             <StatusContent
               status={status}
               statusContent={statusContent}
+              htmlFragment={htmlFragment}
               onReadMore={onOpenCallback}
               onTranslate={onTranslate}
               collapsible={variant !== 'page'}

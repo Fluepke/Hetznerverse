@@ -408,14 +408,14 @@ const domParser = new DOMParser();
 const screenReaderContentCache = new Map<string, string>();
 const screenReaderContentCacheLimit = 512;
 
-function getScreenReaderContent(html: string) {
+function getScreenReaderContent(html: string, fragment?: DocumentFragment) {
   const cached = screenReaderContentCache.get(html);
   if (cached !== undefined) return cached;
 
   let content = '';
-  const paragraphs = domParser
-    .parseFromString(html, 'text/html')
-    .querySelectorAll('p');
+  const paragraphs = (
+    fragment ?? domParser.parseFromString(html, 'text/html')
+  ).querySelectorAll('p');
   for (const paragraph of paragraphs) {
     const text = paragraph.textContent.trim();
     if (text) content += ` ${text}`;
@@ -432,10 +432,12 @@ function getScreenReaderContent(html: string) {
 
 export function useTextForScreenReader({
   status,
+  htmlFragment,
   reblogAcct,
   isQuote = false,
 }: {
   status?: AccountStatusShape | ExpandedStatusShape | null;
+  htmlFragment?: DocumentFragment;
   reblogAcct?: string;
   isQuote?: boolean;
 }) {
@@ -450,7 +452,7 @@ export function useTextForScreenReader({
     const contentHtml = status.translation?.contentHtml ?? status.contentHtml;
     const contentText = status.hidden
       ? spoilerText
-      : getScreenReaderContent(contentHtml);
+      : getScreenReaderContent(contentHtml, htmlFragment);
 
     const values = [
       isQuote ? intl.formatMessage(screenReaderMessages.quote_noun) : undefined,
@@ -474,7 +476,7 @@ export function useTextForScreenReader({
     ].filter((val) => !!val);
 
     return values.join(', ');
-  }, [intl, isQuote, reblogAcct, status]);
+  }, [htmlFragment, intl, isQuote, reblogAcct, status]);
 }
 
 export function useHandlersForStatus(
