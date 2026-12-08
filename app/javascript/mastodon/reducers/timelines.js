@@ -43,20 +43,22 @@ const initialTimeline = ImmutableMap({
   items: ImmutableList(),
 });
 
-// Reuse membership checks across live prepends without retaining old lists.
+// Reuse membership checks across inserts without retaining old lists.
 const indexedTimelineIds = new WeakMap();
 const minIndexedTimelineSize = 100;
 
-const hasTimelineStatus = (items, statusId) => {
-  if (items.size < minIndexedTimelineSize) return items.includes(statusId);
-
+const getIndexedTimelineIds = (items) => {
   let ids = indexedTimelineIds.get(items);
   if (!ids) {
     ids = ImmutableSet(items);
     indexedTimelineIds.set(items, ids);
   }
-  return ids.has(statusId);
+  return ids;
 };
+
+const hasTimelineStatus = (items, statusId) => items.size < minIndexedTimelineSize
+  ? items.includes(statusId)
+  : getIndexedTimelineIds(items).has(statusId);
 
 const prependTimelineStatus = (items, statusId) => {
   const next = items.unshift(statusId);
@@ -113,6 +115,12 @@ const expandNormalizedTimeline = (state, timeline, newIds, next, isPartial, isLo
         // Stop the gap *after* that item.
         const firstIndex = oldIds.take(lastIndex).findLastIndex(id => !isNonStatusId(id) && compareId(id, newest) > 0) + 1;
         const replacedIds = oldIds.slice(firstIndex, lastIndex);
+        const prefix = oldIds.take(firstIndex);
+        const suffix = oldIds.skip(lastIndex);
+        // When the page only adds entries, membership in the whole list is enough.
+        const indexedIds = replacedIds.isEmpty() && oldIds.size >= minIndexedTimelineSize
+          ? getIndexedTimelineIds(oldIds)
+          : null;
 
         let insertedIds = ImmutableOrderedSet(newIds).withMutations(insertedIds => {
           // It is possible, though unlikely, that the slice we are replacing contains items older
@@ -122,7 +130,11 @@ const expandNormalizedTimeline = (state, timeline, newIds, next, isPartial, isLo
           insertedIds.union(olderIds);
 
           // Make sure we aren't inserting duplicates
-          insertedIds.subtract(oldIds.take(firstIndex), oldIds.skip(lastIndex));
+          if (indexedIds) {
+            insertedIds.subtract(newIds.filter(id => indexedIds.has(id)));
+          } else {
+            insertedIds.subtract(prefix, suffix);
+          }
         }).toList();
 
         // Finally, insert a gap marker if the data is marked as partial by the server
@@ -132,10 +144,9 @@ const expandNormalizedTimeline = (state, timeline, newIds, next, isPartial, isLo
 
         if (replacedIds.equals(insertedIds)) return oldIds;
 
-        return oldIds.take(firstIndex).concat(
-          insertedIds,
-          oldIds.skip(lastIndex),
-        );
+        const mergedIds = prefix.concat(insertedIds, suffix);
+        if (indexedIds) indexedTimelineIds.set(mergedIds, indexedIds.union(insertedIds));
+        return mergedIds;
       });
     }
   }));
