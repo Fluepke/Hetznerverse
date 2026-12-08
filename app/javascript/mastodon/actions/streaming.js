@@ -1,7 +1,9 @@
 // @ts-check
 
+import { usePendingItems } from '../initial_state';
 import { getLocale } from '../locales';
 import { connectStream } from '../stream';
+import { trackScrollbarDrag } from '../utils/scrollbar_drag';
 
 import {
   fetchAnnouncements,
@@ -59,7 +61,8 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
   // Public streams are currently not returning personalized quote policies
   const bogusQuotePolicy = channelName.startsWith('public') || channelName.startsWith('hashtag');
 
-  return connectStream(channelName, params, (dispatch, getState) => {
+  /** @param {ReturnType<typeof trackScrollbarDrag>} [scrollbar] */
+  const connect = (scrollbar) => connectStream(channelName, params, (dispatch, getState) => {
     // @ts-ignore
     const locale = getState().getIn(['meta', 'locale']);
 
@@ -78,6 +81,7 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
 
     return {
       onConnect() {
+        scrollbar?.flush();
         dispatch(connectTimeline(timelineId));
 
         // @ts-expect-error
@@ -92,6 +96,7 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
       },
 
       onDisconnect() {
+        scrollbar?.flush();
         dispatch(disconnectTimeline({ timeline: timelineId }));
 
         if (options.fallback) {
@@ -101,15 +106,21 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
       },
 
       onReceive(data) {
+        if (data.event !== 'update') scrollbar?.flush();
+
         switch (data.event) {
-        case 'update':
+        case 'update': {
           // @ts-expect-error
-          dispatch(updateTimeline(timelineId, JSON.parse(data.payload), {
+          const status = JSON.parse(data.payload);
+          const update = () => dispatch(updateTimeline(timelineId, status, {
             accept: options.accept,
             bogusQuotePolicy,
             batch: timelineId === 'home',
           }));
+          if (scrollbar) scrollbar.run(update);
+          else update();
           break;
+        }
         case 'status.update':
           // @ts-expect-error
           dispatch(updateStatus(JSON.parse(data.payload), { bogusQuotePolicy }));
@@ -148,6 +159,20 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
       },
     };
   });
+
+  return (dispatch, getState) => {
+    const scrollbar = timelineId === 'home' && !usePendingItems ? trackScrollbarDrag() : undefined;
+    try {
+      const disconnect = connect(scrollbar)(dispatch, getState);
+      return () => {
+        scrollbar?.dispose();
+        disconnect();
+      };
+    } catch (error) {
+      scrollbar?.dispose();
+      throw error;
+    }
+  };
 };
 
 /**
