@@ -23,6 +23,36 @@ import { useHandlersForStatus } from './hooks';
 
 const MAX_LINES = 35;
 
+// The status element handler only changes links and invisible spans.
+const needsStatusElementHandler = weakMapMemoize(
+  (fragment: DocumentFragment) => !!fragment.querySelector('a, span.invisible'),
+);
+
+const StatusHTML = ({
+  status,
+  htmlString,
+  htmlFragment,
+  language,
+}: {
+  status: Omit<StatusShape | ExpandedStatusShape, 'reblog'>;
+  htmlString: string;
+  htmlFragment?: DocumentFragment;
+  language: string;
+}) => {
+  const handlers = useHandlersForStatus(status);
+  return (
+    <EmojiHTML
+      className={classes.text}
+      lang={language}
+      htmlString={htmlString}
+      htmlFragment={htmlFragment}
+      extraEmojis={status.emojis}
+      skipEmptyEmojiContexts
+      {...handlers}
+    />
+  );
+};
+
 // Plain paragraphs have no attributes or link handlers to carry across remounts.
 const getPlainPostBody = weakMapMemoize((fragment: DocumentFragment) => {
   const paragraphs: React.ReactNode[] = [];
@@ -121,7 +151,6 @@ export const StatusContent: React.FC<
     [canCollapse, checkHorizontal, reportOverflow, text, htmlFragment],
   );
 
-  const htmlHandlers = useHandlersForStatus(status);
   const plainBody =
     plainParagraph ??
     (htmlFragment ? getPlainPostBody(htmlFragment) : undefined);
@@ -149,8 +178,8 @@ export const StatusContent: React.FC<
         <div className={classes.text} lang={language}>
           {plainBody}
         </div>
-      ) : (
-        text.trim().length > 0 && (
+      ) : text.trim().length > 0 ? (
+        htmlFragment && !needsStatusElementHandler(htmlFragment) ? (
           <EmojiHTML
             className={classes.text}
             lang={language}
@@ -158,10 +187,16 @@ export const StatusContent: React.FC<
             htmlFragment={htmlFragment}
             extraEmojis={status.emojis}
             skipEmptyEmojiContexts
-            {...htmlHandlers}
+          />
+        ) : (
+          <StatusHTML
+            status={status}
+            language={language}
+            htmlString={text}
+            htmlFragment={htmlFragment}
           />
         )
-      )}
+      ) : null}
 
       {children}
     </div>
