@@ -51,7 +51,6 @@ import { useStatusContext } from './hooks';
 import { LinkCard } from './link';
 import { PictureInPicturePlaceholder } from './picture_in_picture_placeholder';
 import mainClasses from './styles.module.scss';
-import type { StatusContextType } from './types';
 
 export const StatusAttachments: React.FC<{
   statusId: string;
@@ -135,25 +134,21 @@ const getGalleryAttachments = weakMapMemoize(
 );
 
 const selectAttachmentPresentation = createAppSelector(
-  [
-    selectMediaFilters,
-    selectPictureInPicture,
-    (
-      state: RootState,
-      statusId: string,
-      _contextType: StatusContextType | undefined,
-      needsGallery: boolean,
-    ) =>
-      needsGallery
-        ? getGalleryAttachments(state.statuses, statusId)
-        : undefined,
-  ],
-  (mediaFilters, pictureInPicture, galleryAttachments) => ({
+  [selectMediaFilters, selectPictureInPicture],
+  (mediaFilters, pictureInPicture) => ({
     mediaFilters,
     pictureInPicture,
-    galleryAttachments,
   }),
 );
+
+const GalleryWithAttachments: React.FC<
+  Omit<React.ComponentProps<TMediaGallery>, 'media'> & { statusId: string }
+> = ({ statusId, ...props }) => {
+  const media = useAppSelector((state) =>
+    getGalleryAttachments(state.statuses, statusId),
+  );
+  return media ? <MediaGallery {...props} media={media} /> : null;
+};
 
 const MediaAttachments: React.FC<{
   statusId: string;
@@ -179,17 +174,9 @@ const MediaAttachments: React.FC<{
 
   const isAudio = isMediaAttachmentOfType(attachment, 'audio');
   const isVideo = isMediaAttachmentOfType(attachment, 'video');
-  const measuring = useContext(MeasuringArticleContext);
-  const deferGallery = measuring && !isAudio && !isVideo;
   const { contextType, registerToggleSensitive } = useStatusContext();
-  const { mediaFilters, pictureInPicture, galleryAttachments } = useAppSelector(
-    (state) =>
-      selectAttachmentPresentation(
-        state,
-        statusId,
-        contextType,
-        !isAudio && !isVideo && !deferGallery,
-      ),
+  const { mediaFilters, pictureInPicture } = useAppSelector((state) =>
+    selectAttachmentPresentation(state, statusId, contextType),
   );
 
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -343,8 +330,6 @@ const MediaAttachments: React.FC<{
     );
   }
 
-  if (!deferGallery && !galleryAttachments) return null;
-
   const small = attachment.meta?.small;
   const singleGalleryAspect =
     attachmentCount === 1 &&
@@ -369,18 +354,15 @@ const MediaAttachments: React.FC<{
       type='gallery'
       aspectRatioForce={attachmentCount === 1}
       measurementFallback={galleryPlaceholder}
-      deferGallery={deferGallery}
     >
-      {galleryAttachments && (
-        <MediaGallery
-          media={galleryAttachments}
-          lang={language}
-          height={110}
-          onOpenMedia={handleOpenMedia}
-          visible={showMedia}
-          lazyLoad
-        />
-      )}
+      <GalleryWithAttachments
+        statusId={statusId}
+        lang={language}
+        height={110}
+        onOpenMedia={handleOpenMedia}
+        visible={showMedia}
+        lazyLoad
+      />
     </MediaAttachmentWrapper>
   );
 };
@@ -396,7 +378,6 @@ interface MediaAttachmentWrapperProps {
   mediaFilters: string[];
   wrapperRef: React.RefObject<HTMLDivElement | null>;
   measurementFallback?: React.ReactNode;
-  deferGallery?: boolean;
 }
 
 const MediaAttachmentWrapper: React.FC<MediaAttachmentWrapperProps> = ({
@@ -410,8 +391,9 @@ const MediaAttachmentWrapper: React.FC<MediaAttachmentWrapperProps> = ({
   mediaFilters,
   wrapperRef,
   measurementFallback,
-  deferGallery = false,
 }) => {
+  const deferGallery =
+    useContext(MeasuringArticleContext) && measurementFallback !== undefined;
   return (
     <div
       ref={wrapperRef}
