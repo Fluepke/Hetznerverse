@@ -3,14 +3,14 @@ import { FormattedMessage } from 'react-intl';
 import { LoadingIndicator } from './loading_indicator';
 
 interface Props {
-  ref?: React.Ref<HTMLButtonElement>;
+  pagingMarker?: React.ReactNode;
   onClick: (event: React.MouseEvent) => void;
   disabled?: boolean;
   visible?: boolean;
   loading?: boolean;
 }
 export const LoadMore: React.FC<Props> = ({
-  ref,
+  pagingMarker,
   onClick,
   disabled,
   visible = true,
@@ -18,13 +18,16 @@ export const LoadMore: React.FC<Props> = ({
 }) => {
   return (
     <button
-      ref={ref}
       type='button'
       className='load-more'
       disabled={disabled || loading || !visible}
-      style={{ visibility: visible ? 'visible' : 'hidden' }}
+      style={{
+        visibility: visible ? 'visible' : 'hidden',
+        position: pagingMarker ? 'relative' : undefined,
+      }}
       onClick={onClick}
     >
+      {pagingMarker}
       {loading ? (
         <LoadingIndicator />
       ) : (
