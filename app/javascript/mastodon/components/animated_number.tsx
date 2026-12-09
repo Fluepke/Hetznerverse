@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 
 import classNames from 'classnames';
 
@@ -11,6 +11,9 @@ interface Props {
 }
 export const AnimatedNumber: React.FC<Props> = ({ value }) => {
   const [previousValue, setPreviousValue] = useState(value);
+  const handleAnimationEnd = useCallback(() => {
+    setPreviousValue(value);
+  }, [value]);
 
   if (reduceMotion) {
     return <ShortNumber value={value} />;
@@ -29,7 +32,7 @@ export const AnimatedNumber: React.FC<Props> = ({ value }) => {
               })
             : undefined
         }
-        onAnimationEnd={changing ? () => setPreviousValue(value) : undefined}
+        onAnimationEnd={changing ? handleAnimationEnd : undefined}
       >
         <ShortNumber value={value} />
         {changing && (
