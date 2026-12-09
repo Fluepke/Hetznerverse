@@ -181,10 +181,17 @@ export default class IntersectionObserverArticle extends Component {
     );
 
     if (height) {
+      // The measured height already determines the placeholder's size.
       return (
         <Article
           ref={this.handleRef}
-          style={{ height, opacity: 0, overflow: 'hidden', overflowAnchor: 'none' }}
+          style={{
+            height,
+            opacity: 0,
+            overflow: 'hidden',
+            overflowAnchor: 'none',
+            contain: 'size layout',
+          }}
           data-id={id}
         >
           {contents}
