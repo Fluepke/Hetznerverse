@@ -24,6 +24,7 @@ import { DisplayName } from '../display_name';
 import { RelativeTimestamp } from '../relative_timestamp';
 
 import classes from './attachments.module.scss';
+import { useStatusContext } from './hooks';
 
 export const LinkCard: React.FC<{
   card: CardShape;
@@ -123,12 +124,18 @@ const LinkEmbedCard: React.FC<{
   status: ExpandedStatusShape;
 }> = ({ card, status }) => {
   const [hidden, { onFalse: onShow }] = useToggle(status.sensitive);
+  const { variant } = useStatusContext();
+  const lazyLoad = variant === 'feed';
 
   if (hidden) {
     return (
       <div className={classes.cardMedia}>
         <div className={classes.cardMediaSpoiler}>
-          <Blurhash hash={card.blurhash} dummy={!useBlurhash} />
+          <Blurhash
+            hash={card.blurhash}
+            dummy={!useBlurhash}
+            lazyLoad={lazyLoad}
+          />
 
           {!status.hidden && (
             <div data-interactive-post-content='true'>
@@ -149,7 +156,11 @@ const LinkEmbedCard: React.FC<{
 
   return (
     <div className={classes.cardMedia}>
-      <MediaCard key={`${status.id}-${status.edited_at}`} card={card} />
+      <MediaCard
+        key={`${status.id}-${status.edited_at}`}
+        card={card}
+        lazyLoad={lazyLoad}
+      />
     </div>
   );
 };

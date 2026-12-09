@@ -56,6 +56,7 @@ const hideAllMedia = displayMedia === 'hide_all';
 interface CardProps {
   card: CardType | CardShape | null;
   sensitive?: boolean;
+  lazyLoad?: boolean;
 }
 
 const CardVideo: React.FC<{ card: CardShape }> = ({ card }) => {
@@ -77,7 +78,11 @@ const CardVideo: React.FC<{ card: CardShape }> = ({ card }) => {
   );
 };
 
-export const Card: React.FC<CardProps> = ({ card: rawCard, sensitive }) => {
+export const Card: React.FC<CardProps> = ({
+  card: rawCard,
+  sensitive,
+  lazyLoad = false,
+}) => {
   const card: CardShape | null = useMemo(
     () => (isMap(rawCard) ? (rawCard.toJS() as CardShape) : rawCard),
     [rawCard],
@@ -136,7 +141,8 @@ export const Card: React.FC<CardProps> = ({ card: rawCard, sensitive }) => {
         'status-card__image-preview--hidden': revealed && previewLoaded,
       })}
       hash={card.blurhash}
-      dummy={!useBlurhash}
+      dummy={!useBlurhash || (lazyLoad && revealed && previewLoaded)}
+      lazyLoad={lazyLoad}
     />
   );
 
@@ -147,6 +153,7 @@ export const Card: React.FC<CardProps> = ({ card: rawCard, sensitive }) => {
       alt={thumbnailDescription}
       title={thumbnailDescription}
       lang={language}
+      loading={lazyLoad ? 'lazy' : undefined}
       style={thumbnailStyle}
       onLoad={handleImageLoad}
       className='status-card__image-image'

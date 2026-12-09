@@ -66,6 +66,7 @@ export const StatusImage: React.FC<
           hash={attachment.blurhash}
           className={classes.blurHash}
           dummy={!useBlurhash}
+          lazyLoad={lazyLoad}
         />
       )}
 
