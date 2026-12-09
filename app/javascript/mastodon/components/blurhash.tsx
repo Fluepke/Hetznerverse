@@ -8,12 +8,7 @@ const previewSize = 32;
 const previewCacheLimit = 128; // 512 KiB of pixel data.
 const previewCache = new Map<string, ImageData>();
 
-function getPreview(
-  context: CanvasRenderingContext2D,
-  hash: string,
-  width: number,
-  height: number,
-) {
+function getPreview(hash: string, width: number, height: number) {
   const cacheable = width === previewSize && height === previewSize;
   const cached = cacheable ? previewCache.get(hash) : undefined;
   if (cached) {
@@ -22,9 +17,9 @@ function getPreview(
     return cached;
   }
 
-  const pixels = decode(hash, width, height);
-  const imageData = context.createImageData(width, height);
-  imageData.data.set(pixels);
+  // The decoder allocates its pixel array with an ordinary ArrayBuffer.
+  const pixels = decode(hash, width, height) as Uint8ClampedArray<ArrayBuffer>;
+  const imageData = new ImageData(pixels, width, height);
 
   if (cacheable) {
     if (previewCache.size === previewCacheLimit) {
@@ -72,7 +67,7 @@ const Blurhash: React.FC<Props> = ({
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
 
-        ctx.putImageData(getPreview(ctx, hash, width, height), 0, 0);
+        ctx.putImageData(getPreview(hash, width, height), 0, 0);
         hasDrawn.current = true;
       } catch (err) {
         console.error('Blurhash decoding failure', { err, hash });
