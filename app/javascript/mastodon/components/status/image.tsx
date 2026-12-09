@@ -9,6 +9,10 @@ import { useBlurhash } from '@/mastodon/initial_state';
 import type { MediaAttachmentShape } from '@/mastodon/models/status';
 import { useAppDispatch } from '@/mastodon/store';
 import { supportsAutoSizes } from '@/mastodon/utils/auto_image_sizes';
+import {
+  observeResize,
+  unobserveResize,
+} from '@/mastodon/utils/observe_resize';
 
 import { AltTextBadge } from '../alt_text_badge';
 
@@ -123,11 +127,18 @@ const StatusImageContent: React.FC<
   const autoSizes = lazyLoad && supportsAutoSizes;
   const [width, setWidth] = useState(0);
   const imgRef = useCallback((node: HTMLImageElement | null) => {
-    if (node) {
-      setWidth(node.offsetWidth);
-    }
+    if (!node) return;
+
+    observeResize(node, ({ contentRect }) => {
+      const measuredWidth = Math.round(contentRect.width);
+      if (measuredWidth > 0) setWidth(measuredWidth);
+    });
+    return () => {
+      unobserveResize(node);
+    };
   }, []);
   const sizes = autoSizes ? 'auto' : width > 0 ? `${width}px` : undefined;
+  const readyForSource = !srcSet || !!sizes;
 
   let x = 50;
   let y = 50;
@@ -143,9 +154,10 @@ const StatusImageContent: React.FC<
 
   const image = (
     <img
-      src={attachment.preview_url}
       alt={alt}
-      srcSet={srcSet}
+      // Wait for a measured fallback size so the browser can pick the right source.
+      src={readyForSource ? attachment.preview_url : undefined}
+      srcSet={readyForSource ? srcSet : undefined}
       sizes={srcSet ? sizes : undefined}
       loading={lazyLoad ? 'lazy' : undefined}
       style={{ objectPosition: `${x}% ${y}%` }}
