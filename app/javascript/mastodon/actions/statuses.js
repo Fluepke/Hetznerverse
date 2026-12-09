@@ -6,7 +6,7 @@ import api from '../api';
 
 import { showAlert } from './alerts';
 import { setComposeToStatus } from './compose';
-import { importFetchedStatus, importFetchedAccount } from './importer';
+import { importFetchedStatus, importFetchedStatuses, importFetchedAccount, publishIndependentStatusBatches } from './importer';
 import { fetchContext } from './statuses_typed';
 import { deleteFromTimelines } from './timelines';
 
@@ -206,6 +206,17 @@ export function deleteStatusFail(id, error) {
 
 export const updateStatus = (status, { bogusQuotePolicy, batch = false }) => dispatch =>
   dispatch(importFetchedStatus(status, { bogusQuotePolicy, batch }));
+
+/** @param {import('../api_types/statuses').ApiStatusJSON[]} statuses */
+export const updateHeldStatuses = statuses => dispatch => {
+  publishIndependentStatusBatches(statuses, edits => {
+    if (edits.length === 1) {
+      dispatch(updateStatus(edits[0], { batch: true }));
+    } else {
+      dispatch(importFetchedStatuses(edits, { batch: true, preserveAccountOrder: true }));
+    }
+  });
+};
 
 export function muteStatus(id) {
   return (dispatch) => {

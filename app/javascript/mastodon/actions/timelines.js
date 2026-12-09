@@ -6,7 +6,7 @@ import { compareId } from 'mastodon/compare_id';
 import { usePendingItems as preferPendingItems } from 'mastodon/initial_state';
 import { getHomeScrollbarDrag } from 'mastodon/utils/scrollbar_drag';
 
-import { importFetchedStatus, importFetchedStatuses } from './importer';
+import { importFetchedStatus, importFetchedStatuses, publishIndependentStatusBatches } from './importer';
 import { isNonStatusId, timelineDelete } from './timelines_typed';
 
 export { disconnectTimeline } from './timelines_typed';
@@ -89,10 +89,7 @@ export function updateHeldHomeTimeline(statuses) {
   return (dispatch, getState) => {
     if (getState().timelines.getIn(['home', 'isPartial'])) return;
 
-    /** @type {typeof statuses} */
-    let posts = [];
-    const ids = new Set();
-    const flushPosts = () => {
+    publishIndependentStatusBatches(statuses, posts => {
       if (posts.length === 1) {
         dispatch(updateTimeline('home', posts[0], { batch: true }));
       } else if (posts.length > 1) {
@@ -106,23 +103,7 @@ export function updateHeldHomeTimeline(statuses) {
           })),
         }));
       }
-      posts = [];
-      ids.clear();
-    };
-
-    for (const status of statuses) {
-      // These imports can update entities shared by another post. Leave them
-      // in stream order, with the original reducer state visible to each.
-      if (ids.has(status.id) || status.reblog || status.quote?.quoted_status ||
-          status.poll || status.filtered?.length || status.tagged_collections.length) {
-        flushPosts();
-        dispatch(updateTimeline('home', status, { batch: true }));
-      } else {
-        posts.push(status);
-        ids.add(status.id);
-      }
-    }
-    flushPosts();
+    });
   };
 }
 

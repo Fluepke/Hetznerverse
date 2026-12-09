@@ -13,7 +13,7 @@ import {
 import { updateConversations } from './conversations';
 import { processNewNotificationForGroups, refreshStaleNotificationGroups, pollRecentNotifications as pollRecentGroupNotifications } from './notification_groups';
 import { updateNotifications } from './notifications';
-import { updateStatus } from './statuses';
+import { updateHeldStatuses, updateStatus } from './statuses';
 import {
   updateTimeline,
   updateHeldHomeTimeline,
@@ -83,6 +83,8 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
     };
     /** @param {import('../api_types/statuses').ApiStatusJSON[]} statuses */
     const publishHeldPosts = (statuses) => dispatch(updateHeldHomeTimeline(statuses));
+    /** @param {import('../api_types/statuses').ApiStatusJSON[]} statuses */
+    const publishHeldEdits = (statuses) => dispatch(updateHeldStatuses(statuses));
 
     /**
      * @param {FallbackFunction} fallback
@@ -140,6 +142,10 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
         case 'status.update': {
           // @ts-expect-error
           const status = JSON.parse(data.payload);
+          if (scrollbar?.held) {
+            scrollbar.runPosts(status, publishHeldEdits);
+            break;
+          }
           applyWhenScrollbarIdle(() => dispatch(updateStatus(status, { bogusQuotePolicy, batch })));
           break;
         }

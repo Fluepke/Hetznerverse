@@ -57,6 +57,33 @@ export function importFetchedStatus(status, options = {}) {
   return importFetchedStatuses([status], options);
 }
 
+/**
+ * @param {import('../../api_types/statuses').ApiStatusJSON[]} statuses
+ * @param {(batch: import('../../api_types/statuses').ApiStatusJSON[]) => void} publish
+ */
+export function publishIndependentStatusBatches(statuses, publish) {
+  let batch = [];
+  const ids = new Set();
+  const flush = () => {
+    if (batch.length) publish(batch);
+    batch = [];
+    ids.clear();
+  };
+
+  for (const status of statuses) {
+    // Let each dependent import see the reducer state from earlier events.
+    if (ids.has(status.id) || status.reblog || status.quote?.quoted_status ||
+        status.poll || status.filtered?.length || status.tagged_collections.length) {
+      flush();
+      publish([status]);
+    } else {
+      batch.push(status);
+      ids.add(status.id);
+    }
+  }
+  flush();
+}
+
 export function importFetchedStatuses(statuses, options = {}) {
   return (dispatch, getState) => {
     const state = getState();
@@ -107,7 +134,7 @@ export function importFetchedStatuses(statuses, options = {}) {
       }
     }
 
-    const orderedAccounts = options.timelineUpdates ? [] : null;
+    const orderedAccounts = options.timelineUpdates || options.preserveAccountOrder ? [] : null;
     for (const status of statuses) {
       processStatus(status);
       if (orderedAccounts) {
