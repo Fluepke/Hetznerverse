@@ -92,6 +92,43 @@ function selectStatusView(
   return getStatusView(post, filterResult, isNextReplyingToMe);
 }
 
+const getStatusViewInputs = weakMapMemoize(
+  (
+    statuses: RootState['statuses'],
+    accounts: RootState['accounts'],
+    filters: unknown,
+    meta: RootState['meta'],
+  ) => ({ statuses, accounts, filters, meta }),
+);
+
+// All mounted posts share the dependency check for a Redux snapshot.
+const selectStatusViewInputs = weakMapMemoize((state: RootState) =>
+  getStatusViewInputs(
+    state.statuses,
+    state.accounts,
+    state.filters,
+    state.meta,
+  ),
+);
+
+function createStatusViewSelector(
+  id: string | null | undefined,
+  contextType?: StatusContextType,
+  nextId?: string,
+) {
+  let lastInputs: ReturnType<typeof selectStatusViewInputs> | undefined;
+  let result: ReturnType<typeof selectStatusView> | undefined;
+
+  return (state: RootState) => {
+    const inputs = selectStatusViewInputs(state);
+    if (!result || inputs !== lastInputs) {
+      result = selectStatusView(state, id, contextType, nextId);
+      lastInputs = inputs;
+    }
+    return result;
+  };
+}
+
 // These elements can be handled differently by document and fragment parsing.
 const contextSensitiveHtml =
   /<\/?(?:html|head|body|table|tbody|thead|tfoot|tr|td|th|caption|colgroup|col|template|select|optgroup|option|noscript)\b/i;
@@ -146,10 +183,13 @@ export const Status = memo(function Status({
   nextId,
 }: StatusProps) {
   // Select data from store
-  const { status, parent, filterResult, isNextReplyingToMe } = useAppSelector(
-    (state) =>
-      selectStatusView(state, id, contextType, hidden ? undefined : nextId),
+  const followingId = hidden ? undefined : nextId;
+  const selectView = useMemo(
+    () => createStatusViewSelector(id, contextType, followingId),
+    [id, contextType, followingId],
   );
+  const { status, parent, filterResult, isNextReplyingToMe } =
+    useAppSelector(selectView);
 
   // Display
   const originalHtml = status?.translation?.contentHtml ?? status?.contentHtml;
