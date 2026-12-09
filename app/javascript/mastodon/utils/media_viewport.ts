@@ -1,27 +1,32 @@
-const callbacks = new WeakMap<Element, () => void>();
+const registrations = new WeakMap<Element, { load: () => void }>();
 let observer: IntersectionObserver | undefined;
 
 export function whenMediaNearViewport(node: Element, load: () => void) {
   observer ??= new IntersectionObserver(
     (entries, mediaObserver) => {
       for (const { target, isIntersecting } of entries) {
-        if (isIntersecting) {
-          const callback = callbacks.get(target);
-          callbacks.delete(target);
-          mediaObserver.unobserve(target);
-          callback?.();
-        }
+        if (!isIntersecting) continue;
+
+        const registration = registrations.get(target);
+        if (!registration) continue;
+
+        registrations.delete(target);
+        mediaObserver.unobserve(target);
+        registration.load();
       }
     },
     { rootMargin: '500px 0px' },
   );
 
   const mediaObserver = observer;
-  callbacks.set(node, load);
+  const registration = { load };
+  registrations.set(node, registration);
   mediaObserver.observe(node);
 
   return () => {
-    callbacks.delete(node);
+    if (registrations.get(node) !== registration) return;
+
+    registrations.delete(node);
     mediaObserver.unobserve(node);
   };
 }
