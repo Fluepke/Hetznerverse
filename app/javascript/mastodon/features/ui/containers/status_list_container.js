@@ -7,7 +7,8 @@ import { debounce } from 'lodash';
 import { loadPending } from '@/mastodon/actions/timelines';
 import { isNonStatusId, timelineScroll } from '@/mastodon/actions/timelines_typed';
 import StatusList from '@/mastodon/components/status_list';
-import { FilterBoost, FilterQuote, FilterReply } from '@/mastodon/reducers/timeline_status_filters';
+import { FilterBoost, FilterQuote, FilterReply, getFilterImportIds } from '@/mastodon/reducers/timeline_status_filters';
+import { hasTimelineStatus, isTimelineAppend } from '@/mastodon/reducers/timelines';
 
 const getContentFilterMask = createSelector(
   [(state, type) => state.getIn(['settings', type, 'shows'])],
@@ -20,24 +21,49 @@ const getContentFilterMask = createSelector(
   },
 );
 
-const makeGetStatusIds = (pending = false) => createSelector([
-  (state, type, maxItems) => {
-    const items = state.getIn(['timelines', type, pending ? 'pendingItems' : 'items'], ImmutableList());
+const filterUnchangedForItems = (before, after, items, matches) => {
+  if (before === after) return true;
+  if (!before || !after) return false;
+  const imported = getFilterImportIds(before, after);
+  return imported?.every(id =>
+    !hasTimelineStatus(items, id) || matches(before, id) === matches(after, id),
+  );
+};
 
-    if (maxItems) {
-      return items.take(maxItems);
+const makeGetStatusIds = (pending = false) => {
+  let previous;
+  return createSelector([
+    (state, type, maxItems) => {
+      const items = state.getIn(['timelines', type, pending ? 'pendingItems' : 'items'], ImmutableList());
+
+      if (maxItems) {
+        return items.take(maxItems);
+      }
+
+      return items;
+    },
+    getContentFilterMask,
+    (state, type) => type === 'home' || type === 'account' ? state.get('timelineStatusFilters').direct : null,
+    (state, type) => getContentFilterMask(state, type) ? state.get('timelineStatusFilters').content : null,
+  ], (statusIds, mask, direct, content) => {
+    if (!direct?.size && !content?.size) {
+      previous = undefined;
+      return statusIds;
     }
 
-    return items;
-  },
-  getContentFilterMask,
-  (state, type) => type === 'home' || type === 'account' ? state.get('timelineStatusFilters').direct : null,
-  (state, type) => getContentFilterMask(state, type) ? state.get('timelineStatusFilters').content : null,
-], (statusIds, mask, direct, content) => {
-  if (!direct?.size && !content?.size) return statusIds;
-
-  return statusIds.filter(id => !direct?.has(id) && !(content?.get(id, 0) & mask));
-}, { memoizeOptions: { resultEqualityCheck: is } });
+    const matches = id => !direct?.has(id) && !(content?.get(id, 0) & mask);
+    // A fetched page can also update an existing post's eligibility.
+    const canKeepPrefix = previous?.mask === mask &&
+      isTimelineAppend(previous.statusIds, statusIds) &&
+      filterUnchangedForItems(previous.direct, direct, previous.statusIds, (set, id) => set.has(id)) &&
+      filterUnchangedForItems(previous.content, content, previous.statusIds, (map, id) => map.get(id, 0) & mask);
+    const result = canKeepPrefix
+      ? previous.result.concat(statusIds.slice(previous.statusIds.size).filter(matches))
+      : statusIds.filter(matches);
+    previous = { statusIds, mask, direct, content, result };
+    return result;
+  }, { memoizeOptions: { resultEqualityCheck: is } });
+};
 
 const makeMapStateToProps = () => {
   const getStatusIds = makeGetStatusIds();

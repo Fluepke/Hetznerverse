@@ -46,6 +46,8 @@ const initialTimeline = ImmutableMap({
 // Reuse membership checks without retaining old lists.
 const indexedTimelineIds = new WeakMap();
 const minIndexedTimelineSize = 100;
+const timelineVersions = new WeakMap();
+const appendedFrom = new WeakMap();
 
 const getIndexedTimelineIds = (items) => {
   let ids = indexedTimelineIds.get(items);
@@ -56,9 +58,14 @@ const getIndexedTimelineIds = (items) => {
   return ids;
 };
 
-const hasTimelineStatus = (items, statusId) => items.size < minIndexedTimelineSize
+export const hasTimelineStatus = (items, statusId) => items.size < minIndexedTimelineSize
   ? items.includes(statusId)
   : getIndexedTimelineIds(items).has(statusId);
+
+export const isTimelineAppend = (previous, next) => {
+  const version = timelineVersions.get(previous);
+  return !!version && appendedFrom.get(next) === version;
+};
 
 const prependTimelineStatus = (items, statusId) => {
   const next = items.unshift(statusId);
@@ -79,7 +86,13 @@ const appendTimelinePage = (items, page) => {
   if (!added.length) return items;
 
   const next = items.concat(added);
-  if (index) indexedTimelineIds.set(next, index.union(added));
+  if (index) {
+    indexedTimelineIds.set(next, index.union(added));
+    // Identify this append without keeping earlier timeline lists alive.
+    const version = timelineVersions.get(items) ?? Symbol();
+    timelineVersions.set(items, version);
+    appendedFrom.set(next, version);
+  }
   return next;
 };
 

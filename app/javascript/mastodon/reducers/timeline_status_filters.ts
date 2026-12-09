@@ -18,6 +18,20 @@ const initialState = {
   boosts: Map<string, Set<string>>(),
 };
 
+const filterVersions = new WeakMap<object, symbol>();
+const filterImports = new WeakMap<object, { from: symbol; ids: string[] }>();
+
+function recordFilterImport(previous: object, next: object, ids: string[]) {
+  const from = filterVersions.get(previous) ?? Symbol();
+  filterVersions.set(previous, from);
+  filterImports.set(next, { from, ids });
+}
+
+export function getFilterImportIds(previous: object, next: object) {
+  const update = filterImports.get(next);
+  return update && update.from === filterVersions.get(previous) ? update.ids : undefined;
+}
+
 type TimelineFilterStatus = Pick<
   StatusShape,
   'id' | 'visibility' | 'account' | 'in_reply_to_account_id'
@@ -61,6 +75,12 @@ function importStatuses(
       }
     }
   });
+  if (direct !== state.direct || content !== state.content) {
+    const ids = statuses.map(({ id }) => id);
+    if (direct !== state.direct) recordFilterImport(state.direct, direct, ids);
+    if (content !== state.content)
+      recordFilterImport(state.content, content, ids);
+  }
   return direct === state.direct && content === state.content && boosts === state.boosts
     ? state
     : { direct, content, boostTargets, boosts };
