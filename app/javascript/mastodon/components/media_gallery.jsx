@@ -14,28 +14,12 @@ import { AltTextBadge } from 'mastodon/components/alt_text_badge';
 import { Blurhash } from 'mastodon/components/blurhash';
 import { SpoilerButton } from 'mastodon/components/spoiler_button';
 import { formatTime } from 'mastodon/features/video';
+import { supportsAutoSizes } from 'mastodon/utils/auto_image_sizes';
 import { whenMediaNearViewport } from 'mastodon/utils/media_viewport';
 
 import { autoPlayGif, displayMedia, useBlurhash } from '../initial_state';
 import { IconButton } from './button';
 import { EyeSlashIcon } from '@phosphor-icons/react';
-
-const supportsAutoSizes = (() => {
-  if (typeof document === 'undefined' || !document.body) return false;
-
-  const image = document.createElement('img');
-  if (!('loading' in image)) return false;
-
-  // Browsers implementing automatic sizes add size containment to the image.
-  image.loading = 'lazy';
-  image.hidden = true;
-  document.body.append(image);
-  const before = getComputedStyle(image).contain;
-  image.sizes = 'auto';
-  const supported = before !== 'size' && getComputedStyle(image).contain === 'size';
-  image.remove();
-  return supported;
-})();
 
 class Item extends PureComponent {
 

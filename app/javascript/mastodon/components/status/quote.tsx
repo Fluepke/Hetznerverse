@@ -309,6 +309,7 @@ const QuotedStatusBody: React.FC<{
       {mainAttachment?.type === 'video' && (
         <div className={classes.media}>
           <StatusImage
+            lazyLoad
             statusId={linkStatus ? status.id : undefined}
             attachment={mainAttachment}
             sensitive={sensitive}
@@ -330,6 +331,7 @@ const QuotedStatusBody: React.FC<{
         >
           {imageAttachments.map((attachment, index) => (
             <StatusImage
+              lazyLoad
               showAlt
               statusId={linkStatus ? status.id : undefined}
               attachment={attachment}

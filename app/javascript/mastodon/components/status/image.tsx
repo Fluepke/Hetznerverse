@@ -8,6 +8,7 @@ import { useToggle } from '@/mastodon/hooks/useToggle';
 import { useBlurhash } from '@/mastodon/initial_state';
 import type { MediaAttachmentShape } from '@/mastodon/models/status';
 import { useAppDispatch } from '@/mastodon/store';
+import { supportsAutoSizes } from '@/mastodon/utils/auto_image_sizes';
 
 import { AltTextBadge } from '../alt_text_badge';
 
@@ -24,6 +25,7 @@ interface StatusImageProps {
   children?: React.ReactNode;
   sensitive?: boolean;
   showAlt?: boolean;
+  lazyLoad?: boolean;
   autoPlay?: boolean;
   style?: React.CSSProperties;
   index?: number;
@@ -41,6 +43,7 @@ export const StatusImage: React.FC<
   style,
   index,
   showAlt = false,
+  lazyLoad = false,
   ...props
 }) => {
   const [loaded, { onTrue: onLoaded }] = useToggle();
@@ -71,6 +74,7 @@ export const StatusImage: React.FC<
           attachment={attachment}
           statusId={statusId}
           onLoaded={onLoaded}
+          lazyLoad={lazyLoad}
         />
       )}
 
@@ -87,8 +91,10 @@ export const StatusImage: React.FC<
 };
 
 const StatusImageContent: React.FC<
-  Pick<StatusImageProps, 'attachment' | 'statusId'> & { onLoaded: () => void }
-> = ({ attachment, statusId, onLoaded }) => {
+  Pick<StatusImageProps, 'attachment' | 'statusId' | 'lazyLoad'> & {
+    onLoaded: () => void;
+  }
+> = ({ attachment, statusId, onLoaded, lazyLoad }) => {
   const dispatch = useAppDispatch();
   const handleClick: React.MouseEventHandler<HTMLAnchorElement> = useCallback(
     (event) => {
@@ -111,16 +117,14 @@ const StatusImageContent: React.FC<
     srcSet = `${attachment.url} ${original.width}w, ${attachment.preview_url} ${small.width}w`;
   }
 
+  const autoSizes = lazyLoad && supportsAutoSizes;
   const [width, setWidth] = useState(0);
   const imgRef = useCallback((node: HTMLImageElement | null) => {
     if (node) {
       setWidth(node.offsetWidth);
     }
   }, []);
-  let sizes = '';
-  if (width > 0) {
-    sizes = `${width}px`;
-  }
+  const sizes = autoSizes ? 'auto' : width > 0 ? `${width}px` : undefined;
 
   let x = 50;
   let y = 50;
@@ -139,10 +143,11 @@ const StatusImageContent: React.FC<
       src={attachment.preview_url}
       alt={alt}
       srcSet={srcSet}
-      sizes={sizes}
+      sizes={srcSet ? sizes : undefined}
+      loading={lazyLoad ? 'lazy' : undefined}
       style={{ objectPosition: `${x}% ${y}%` }}
       onLoad={onLoaded}
-      ref={imgRef}
+      ref={srcSet && !autoSizes ? imgRef : undefined}
     />
   );
 
