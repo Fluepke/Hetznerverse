@@ -8,13 +8,18 @@ import { GIF } from '../gif';
 
 import classes from './empty_state.module.scss';
 
-const ElephantImage = lazy(() => import('@/images/elephant_ui.svg?react'));
+const imagePlaceholder = (
+  <span className={classes.imagePlaceholder} aria-hidden />
+);
+const ElephantImage = lazy<React.FC<React.SVGProps<SVGSVGElement>>>(() =>
+  import('@/images/elephant_ui.svg?react').catch(() => ({
+    default: () => imagePlaceholder,
+  })),
+);
 
 const images = {
   default: (
-    <Suspense
-      fallback={<span className={classes.imagePlaceholder} aria-hidden />}
-    >
+    <Suspense fallback={imagePlaceholder}>
       <ElephantImage className={classes.defaultImage} aria-hidden />
     </Suspense>
   ),
