@@ -335,7 +335,7 @@ export const config: UserConfigFnPromise = async ({ mode, command }) => {
       isProdBuild && (Compress() as PluginOption),
       isProdBuild &&
         (Compress({
-          filter: /\.(?:js|css)$/,
+          filter: /\.(?:js|css)$|^assets\/(?:compact|cldr|iamcal)-[^/]+\.json$/,
           fileName: '.br',
           customCompression: (content) =>
             compressBrotli(Buffer.from(content), {
