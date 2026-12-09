@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { FC } from 'react';
 
 import { useIntl } from 'react-intl';
@@ -10,6 +10,8 @@ import {
   SECOND,
   unitToTime,
 } from '@/mastodon/utils/time';
+
+import { MeasuringArticleContext } from '../scrollable_list/measurement_context';
 
 const dateFormatOptions = {
   year: 'numeric',
@@ -34,7 +36,8 @@ export const RelativeTimestamp: FC<
   ...props
 }) => {
   const intl = useIntl();
-
+  const measuring = useContext(MeasuringArticleContext);
+  const refreshOnReveal = useRef(measuring);
   const [now, setNow] = useState(() => Date.now());
 
   const date = useMemo(() => {
@@ -44,6 +47,11 @@ export const RelativeTimestamp: FC<
   const ts = date.getTime();
 
   useEffect(() => {
+    if (measuring) {
+      refreshOnReveal.current = true;
+      return;
+    }
+
     let timeoutId = 0;
     const scheduleNextUpdate = () => {
       const { unit, delta } = relativeTimeParts(ts);
@@ -55,20 +63,28 @@ export const RelativeTimestamp: FC<
         MAX_TIMEOUT,
       );
 
-      timeoutId = window.setTimeout(() => {
-        setNow(Date.now());
-        scheduleNextUpdate();
-      }, delay);
+      timeoutId = window.setTimeout(update, delay);
     };
 
-    scheduleNextUpdate();
+    const update = () => {
+      refreshOnReveal.current = false;
+      setNow(Date.now());
+      scheduleNextUpdate();
+    };
+
+    if (refreshOnReveal.current) {
+      // The label may have crossed a time boundary during measurement.
+      timeoutId = window.setTimeout(update, 0);
+    } else {
+      scheduleNextUpdate();
+    }
 
     return () => {
       if (timeoutId) {
         clearTimeout(timeoutId);
       }
     };
-  }, [ts]);
+  }, [measuring, ts]);
 
   const daysOnly = !timestamp.includes('T') || noTime;
   const relativeTime = useMemo(
@@ -87,7 +103,7 @@ export const RelativeTimestamp: FC<
     <time
       {...props}
       dateTime={timestamp}
-      title={intl.formatDate(date, dateFormatOptions)}
+      title={measuring ? undefined : intl.formatDate(date, dateFormatOptions)}
     >
       {relativeTime}
     </time>
