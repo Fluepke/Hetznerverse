@@ -1,3 +1,5 @@
+import { shallowEqual } from 'react-redux';
+
 import { createAppSelector } from 'mastodon/store/typed_functions';
 
 export const getAncestorsIds = createAppSelector(
@@ -7,28 +9,27 @@ export const getAncestorsIds = createAppSelector(
       return [];
     }
     const ancestorsIds: string[] = [];
+    const seen = new Set<string>();
 
     let currentId: string | undefined = statusId;
 
-    while (currentId && !ancestorsIds.includes(currentId)) {
-      ancestorsIds.unshift(currentId);
+    while (currentId && !seen.has(currentId)) {
+      seen.add(currentId);
+      ancestorsIds.push(currentId);
       currentId = inReplyTos[currentId];
     }
 
-    return ancestorsIds;
+    return ancestorsIds.reverse();
   },
 );
 
-export const getDescendantsIds = createAppSelector(
-  [
-    (_, id: string) => id,
-    (state) => state.contexts.replies,
-    (state) => state.statuses,
-  ],
-  (statusId, contextReplies, statuses) => {
+const selectDescendantsInThreadOrder = createAppSelector(
+  [(_, id: string) => id, (state) => state.contexts.replies],
+  (statusId, contextReplies) => {
     const descendantsIds: string[] = [];
 
     const visitIds = [statusId];
+    const seen = new Set(visitIds);
 
     while (visitIds.length > 0) {
       const id = visitIds.pop();
@@ -44,56 +45,39 @@ export const getDescendantsIds = createAppSelector(
       }
 
       if (replies) {
-        replies.toReversed().forEach((replyId) => {
-          if (
-            !visitIds.includes(replyId) &&
-            !descendantsIds.includes(replyId) &&
-            statusId !== replyId
-          ) {
-            visitIds.push(replyId);
-          }
-        });
-      }
-    }
-
-    let insertAt = descendantsIds.findIndex((id) => {
-      const status = statuses.get(id);
-
-      if (!status) {
-        return false;
-      }
-
-      const inReplyToAccountId = status.get('in_reply_to_account_id') as
-        | string
-        | null;
-      const accountId = status.get('account') as string;
-
-      return inReplyToAccountId !== accountId;
-    });
-
-    if (insertAt !== -1) {
-      descendantsIds.forEach((id, idx) => {
-        const status = statuses.get(id);
-
-        if (!status) {
-          return;
+        for (let index = replies.length - 1; index >= 0; index--) {
+          const replyId = replies[index];
+          if (!replyId || seen.has(replyId)) continue;
+          seen.add(replyId);
+          visitIds.push(replyId);
         }
-
-        const inReplyToAccountId = status.get('in_reply_to_account_id') as
-          | string
-          | null;
-        const accountId = status.get('account') as string;
-
-        if (idx > insertAt && inReplyToAccountId === accountId) {
-          descendantsIds.splice(idx, 1);
-          descendantsIds.splice(insertAt, 0, id);
-          insertAt += 1;
-        }
-      });
+      }
     }
 
     return descendantsIds;
   },
+);
+
+export const getDescendantsIds = createAppSelector(
+  [selectDescendantsInThreadOrder, (state) => state.statuses],
+  (descendantsIds, statuses) => {
+    const preferred: string[] = [];
+    const other: string[] = [];
+    for (const id of descendantsIds) {
+      const status = statuses.get(id);
+      if (!status) {
+        // Keep unloaded replies on their original side of the first known
+        // reply from another author.
+        (other.length ? other : preferred).push(id);
+      } else if (status.get('in_reply_to_account_id') === status.get('account')) {
+        preferred.push(id);
+      } else {
+        other.push(id);
+      }
+    }
+    return preferred.concat(other);
+  },
+  { memoizeOptions: { resultEqualityCheck: shallowEqual } },
 );
 
 export const selectHasAnyRelations = createAppSelector(
