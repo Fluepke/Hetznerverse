@@ -190,10 +190,11 @@ export function expandTimeline(timelineId, path, params = {}) {
       const resolvedGapAfter = gapAfter && response.status === 200 && response.data.length < homeCatchUpLimit
         ? gapAfter : undefined;
 
-      const applyPage = () => {
-        // The success action below notifies subscribers in the same turn.
+      const applyPage = (batch = false) => {
         dispatch(importFetchedStatuses(response.data, { batch: true }));
-        dispatch(expandTimelineSuccess(timelineId, response.data, next ? next.uri : null, response.status === 206, isLoadingRecent, isLoadingMore, isLoadingRecent && preferPendingItems, resolvedGapAfter));
+        const success = expandTimelineSuccess(timelineId, response.data, next ? next.uri : null, response.status === 206, isLoadingRecent, isLoadingMore, isLoadingRecent && preferPendingItems, resolvedGapAfter);
+        // A released page shares its subscriber notification with queued stream updates.
+        dispatch(batch ? { ...success, meta: { [SHOULD_AUTOBATCH]: true } } : success);
 
         if (timelineId === 'home' && !isLoadingMore && !isLoadingRecent) {
           const now = new Date();
@@ -211,7 +212,7 @@ export function expandTimeline(timelineId, path, params = {}) {
         await new Promise((resolve, reject) => {
           scrollbar.run(() => {
             try {
-              applyPage();
+              applyPage(true);
               resolve();
             } catch (error) {
               reject(error);
