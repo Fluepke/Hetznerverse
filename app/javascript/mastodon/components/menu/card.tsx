@@ -82,7 +82,11 @@ function isPopoverAPISupported() {
 export type PopoverMenuCardProps<As extends React.ElementType> =
   MenuCardProps<As> & Omit<PopoverProps, 'children'>;
 
-export const PopoverMenuCard = <As extends React.ElementType>({
+export const PopoverMenuCard = <As extends React.ElementType>(
+  props: PopoverMenuCardProps<As>,
+) => (props.isOpen ? <OpenPopoverMenuCard<As> {...props} /> : null);
+
+const OpenPopoverMenuCard = <As extends React.ElementType>({
   isOpen,
   onClose,
   reference,
@@ -100,7 +104,7 @@ export const PopoverMenuCard = <As extends React.ElementType>({
 }: PopoverMenuCardProps<As>) => {
   const isMobile = useBreakpoint('openable');
 
-  if (isMobile && isOpen) {
+  if (isMobile) {
     return (
       <Portal container={container}>
         <BottomSheet {...props} onClose={onClose}>

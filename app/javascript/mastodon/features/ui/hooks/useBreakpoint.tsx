@@ -8,23 +8,38 @@ export const BREAKPOINTS = {
 
 type Breakpoint = keyof typeof BREAKPOINTS;
 
-export const useBreakpoint = (breakpoint: Breakpoint) => {
-  const query = `(max-width: ${BREAKPOINTS[breakpoint]}px)`;
+function createBreakpointStore(width: number) {
+  let watcher: MediaQueryList | undefined;
+  const getWatcher = () =>
+    (watcher ??= window.matchMedia(`(max-width: ${width}px)`));
+  const listeners = new Set<() => void>();
+  const notify = () => {
+    for (const listener of listeners) listener();
+  };
 
-  const isMatching = useSyncExternalStore(
-    (callback) => {
-      const mediaWatcher = window.matchMedia(query);
-
-      mediaWatcher.addEventListener('change', callback);
-
+  return {
+    getSnapshot: () => getWatcher().matches,
+    subscribe: (callback: () => void) => {
+      const mediaQuery = getWatcher();
+      if (!listeners.size) mediaQuery.addEventListener('change', notify);
+      listeners.add(callback);
       return () => {
-        mediaWatcher.removeEventListener('change', callback);
+        listeners.delete(callback);
+        if (!listeners.size) mediaQuery.removeEventListener('change', notify);
       };
     },
-    () => window.matchMedia(query).matches,
-  );
+  };
+}
 
-  return isMatching;
+const breakpointStores = {
+  narrow: createBreakpointStore(BREAKPOINTS.narrow),
+  openable: createBreakpointStore(BREAKPOINTS.openable),
+  full: createBreakpointStore(BREAKPOINTS.full),
+} satisfies Record<Breakpoint, ReturnType<typeof createBreakpointStore>>;
+
+export const useBreakpoint = (breakpoint: Breakpoint) => {
+  const { subscribe, getSnapshot } = breakpointStores[breakpoint];
+  return useSyncExternalStore(subscribe, getSnapshot);
 };
 
 interface WithBreakpointType {
