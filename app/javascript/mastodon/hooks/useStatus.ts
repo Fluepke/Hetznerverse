@@ -8,68 +8,68 @@ import {
   selectExpandedStatus,
   selectPlainStatus,
 } from '../selectors/statuses';
+import type { RootState } from '../store';
 import { useAppDispatch, useAppSelector } from '../store';
 
 type IdType = string | null | undefined;
 type FetchArg = boolean | 'force';
 
-export function useStatus(id: IdType, fetch: FetchArg = false) {
-  const status = useAppSelector((state) => selectPlainStatus(state, id));
+type StatusResult =
+  | ReturnType<typeof selectPlainStatus>
+  | ReturnType<typeof selectAccountStatus>
+  | ReturnType<typeof selectExpandedStatus>;
 
-  useStatusFetch(fetch && id, { force: fetch === 'force' });
+type FetchSelection<T> = readonly [
+  data: T,
+  status: ReturnType<typeof selectPlainStatus>,
+  account: ReturnType<typeof selectPlainAccount>,
+  reblog: ReturnType<typeof selectPlainStatus>,
+];
 
-  return status;
-}
-
-/** Gets status with full account information, fetching missing data if enabled. */
-export function useAccountStatus(id: IdType, fetch: FetchArg = false) {
-  const status = useAppSelector((state) => selectAccountStatus(state, id));
-
-  useStatusFetch(fetch && id, { withAccount: true, force: fetch === 'force' });
-
-  return status;
-}
-
-/** Adds reblog status and account information to standard Status */
-export function useExpandedStatus(id: IdType, fetch: FetchArg = false) {
-  const status = useAppSelector((state) =>
-    selectExpandedStatus(state, id ?? undefined),
-  );
-
-  useStatusFetch(fetch && id, {
-    withAccount: true,
-    withReblog: true,
-    force: fetch === 'force',
-  });
-
-  return status;
-}
-
-export function useStatusFetch(
-  id: IdType | false,
+function useStatusSelection<T extends StatusResult>(
+  id: IdType,
+  fetch: FetchArg,
+  selectStatus: (state: RootState, id: IdType) => T,
   {
     withAccount,
     withReblog,
-    force: forceFetch,
-  }: { withAccount?: boolean; withReblog?: boolean; force?: boolean } = {},
-) {
-  const status = useAppSelector((state) =>
-    id ? selectPlainStatus(state, id) : null,
-  );
-  const account = useAppSelector((state) =>
-    withAccount && status?.account ? selectPlainAccount(state, status.account) : null,
-  );
-  const reblog = useAppSelector((state) =>
-    withReblog && status?.reblog ? selectPlainStatus(state, status.reblog) : null,
+  }: { withAccount?: boolean; withReblog?: boolean } = {},
+): T {
+  const fetchId = fetch && id;
+  const forceFetch = fetch === 'force';
+  const [data, status, account, reblog] = useAppSelector<
+    RootState,
+    FetchSelection<T>
+  >(
+    (state) => {
+      const data = selectStatus(state, id);
+      // Store-only callers need neither the related fetch data nor extra subscriptions.
+      if (!fetchId) return [data, null, null, null];
+
+      const status = selectPlainStatus(state, fetchId);
+      const account =
+        withAccount && status?.account
+          ? selectPlainAccount(state, status.account)
+          : null;
+      const reblog =
+        withReblog && status?.reblog
+          ? selectPlainStatus(state, status.reblog)
+          : null;
+      return [data, status, account, reblog];
+    },
+    (left, right) =>
+      left[0] === right[0] &&
+      left[1] === right[1] &&
+      left[2] === right[2] &&
+      left[3] === right[3],
   );
   const dispatch = useAppDispatch();
 
   useEffect(() => {
-    if (!id) {
-      return;
-    }
+    if (!fetchId) return;
+
     if (!status) {
-      dispatch(fetchStatus(id, { forceFetch }));
+      dispatch(fetchStatus(fetchId, { forceFetch }));
     } else if (withAccount && status.account && !account) {
       dispatch(fetchAccount(status.account));
     } else if (withReblog && status.reblog && !reblog) {
@@ -78,11 +78,48 @@ export function useStatusFetch(
   }, [
     account,
     dispatch,
+    fetchId,
     forceFetch,
-    id,
     reblog,
     status,
     withAccount,
     withReblog,
   ]);
+
+  return data;
+}
+
+export function useStatus(id: IdType, fetch: FetchArg = false) {
+  return useStatusSelection(id, fetch, selectPlainStatus);
+}
+
+/** Gets status with full account information, fetching missing data if enabled. */
+export function useAccountStatus(id: IdType, fetch: FetchArg = false) {
+  return useStatusSelection(id, fetch, selectAccountStatus, {
+    withAccount: true,
+  });
+}
+
+/** Adds reblog status and account information to standard Status */
+export function useExpandedStatus(id: IdType, fetch: FetchArg = false) {
+  return useStatusSelection(id, fetch, selectExpandedStatus, {
+    withAccount: true,
+    withReblog: true,
+  });
+}
+
+const selectNoStatus = () => null;
+
+export function useStatusFetch(
+  id: IdType | false,
+  {
+    withAccount,
+    withReblog,
+    force,
+  }: { withAccount?: boolean; withReblog?: boolean; force?: boolean } = {},
+) {
+  useStatusSelection(id || null, force ? 'force' : true, selectNoStatus, {
+    withAccount,
+    withReblog,
+  });
 }
