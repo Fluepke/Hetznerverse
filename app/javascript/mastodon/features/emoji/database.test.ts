@@ -215,6 +215,35 @@ describe('emoji database', () => {
     expect(results.get('1F44D-1F3FD')?.unicode).toBe('👍🏽');
   });
 
+  test('cancels a pending Unicode read and lets the next search use the database', async () => {
+    await putEmojiData([rawEmojiFactory()], 'en');
+    const controller = new AbortController();
+    const reason = new Error('Emoji query superseded');
+    // The test double calls the original method with the same store as receiver.
+    // eslint-disable-next-line @typescript-eslint/unbound-method
+    const get = IDBObjectStore.prototype.get;
+    const spy = vi
+      .spyOn(IDBObjectStore.prototype, 'get')
+      .mockImplementationOnce(function (this: IDBObjectStore, key) {
+        const request = get.call(this, key);
+        queueMicrotask(() => {
+          controller.abort(reason);
+        });
+        return request;
+      });
+    try {
+      await expect(
+        loadEmojisByHexcodes(['test'], 'en', controller.signal),
+      ).rejects.toBe(reason);
+    } finally {
+      spy.mockRestore();
+    }
+
+    await expect(loadEmojiByHexcode('test', 'en')).resolves.toEqual(
+      unicodeEmojiFactory(),
+    );
+  });
+
   describe('loadLegacyShortcodesByShortcode', () => {
     const data = {
       hexcode: 'test_hexcode',

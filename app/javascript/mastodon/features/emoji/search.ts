@@ -100,6 +100,7 @@ export async function search({
       token,
       locale,
       i === queryTokens.length - 1,
+      signal,
     );
     signal?.throwIfAborted();
     const resultMap: ScoreMap = new Map();
@@ -136,6 +137,7 @@ export async function search({
         .map(({ hexcode }) => hexcode)
         .filter((hexcode) => !resultMap.has(hexcode)),
       locale,
+      signal,
     );
     signal?.throwIfAborted();
     for (const shortcodeResult of shortcodeResults) {
@@ -199,7 +201,11 @@ export async function search({
   // If there are no results, try a cursor-based custom emoji search instead.
   if (mixedResults.length === 0 || mixedResults.length < limit) {
     signal?.throwIfAborted();
-    const customEmojisFound = await fullCustomSearch(query, allEmojiIds);
+    const customEmojisFound = await fullCustomSearch(
+      query,
+      allEmojiIds,
+      signal,
+    );
     signal?.throwIfAborted();
     if (customEmojisFound.length > 0) {
       log(
@@ -371,7 +377,11 @@ function getScoreForEmojiToken(value: string, query: string) {
   return -1;
 }
 
-async function fullCustomSearch(query: string, existing = new Set<string>()) {
+async function fullCustomSearch(
+  query: string,
+  existing: Set<string>,
+  signal?: AbortSignal,
+) {
   const foundEmojis = new Set<string>();
 
   // First iterate over chunks of 1,000 custom emoji keys and find any matches.
@@ -382,6 +392,7 @@ async function fullCustomSearch(query: string, existing = new Set<string>()) {
   let keys: string[] = [];
   do {
     keys = await loadCustomEmojiKeys(lastKey, chunkSize);
+    signal?.throwIfAborted();
 
     if (keys.length === 0) {
       break;

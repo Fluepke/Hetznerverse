@@ -42,17 +42,58 @@ const loadDB = (() => {
   return loadPromise;
 })();
 
-export async function rawSearch(query: string, locale: Locale, prefix = true) {
+async function readWithAbort<Result>(
+  transaction: { abort(): void; done: Promise<void> },
+  signal: AbortSignal | undefined,
+  read: () => Promise<Result>,
+) {
+  const abort = () => {
+    try {
+      transaction.abort();
+    } catch (error) {
+      // The transaction may have committed just before cancellation.
+      if (
+        !(error instanceof DOMException && error.name === 'InvalidStateError')
+      )
+        throw error;
+    }
+  };
+  signal?.addEventListener('abort', abort, { once: true });
+  try {
+    const [result] = await Promise.all([read(), transaction.done]);
+    signal?.throwIfAborted();
+    return result;
+  } catch (error) {
+    signal?.throwIfAborted();
+    throw error;
+  } finally {
+    signal?.removeEventListener('abort', abort);
+  }
+}
+
+export async function rawSearch(
+  query: string,
+  locale: Locale,
+  prefix = true,
+  signal?: AbortSignal,
+) {
   await toLoadedLocale(locale);
   const db = await loadDB();
+  signal?.throwIfAborted();
   const range = prefix
     ? IDBKeyRange.lowerBound(query)
     : IDBKeyRange.only(query);
-  const [unicodeResults, customResults, shortcodeResults] = await Promise.all([
-    db.getAllFromIndex(locale, 'tokens', range),
-    db.getAllFromIndex('custom', 'tokens', range),
-    db.getAllFromIndex('shortcodes', 'shortcodes', range),
-  ]);
+  const transaction = db.transaction([locale, 'custom', 'shortcodes']);
+  const [unicodeResults, customResults, shortcodeResults] = await readWithAbort(
+    transaction,
+    signal,
+    () =>
+      Promise.all([
+        transaction.objectStore(locale).index('tokens').getAll(range),
+        transaction.objectStore('custom').index('tokens').getAll(range),
+        transaction.objectStore('shortcodes').index('shortcodes').getAll(range),
+      ]),
+  );
   return {
     unicodeResults,
     customResults,
@@ -147,28 +188,31 @@ export async function loadEmojiByHexcode(
 export async function loadEmojisByHexcodes(
   hexcodes: readonly string[],
   localeString: string,
+  signal?: AbortSignal,
 ) {
   const emojis = new Map<string, UnicodeEmojiData>();
   if (!hexcodes.length) return emojis;
 
   const db = await loadDB();
   const locale = await toLoadedLocale(localeString);
+  signal?.throwIfAborted();
   const transaction = db.transaction(locale);
   const store = transaction.store;
   const skins = store.index('skinHexcodes');
-  await Promise.all([
-    ...Array.from(new Set(hexcodes), async (hexcode) => {
-      const emoji = await store.get(hexcode);
-      if (emoji) {
-        emojis.set(hexcode, emoji);
-      } else {
-        const baseEmoji = await skins.get(IDBKeyRange.only(hexcode));
-        if (baseEmoji)
-          emojis.set(hexcode, skinHexcodeToEmoji(hexcode, baseEmoji));
-      }
-    }),
-    transaction.done,
-  ]);
+  await readWithAbort(transaction, signal, () =>
+    Promise.all(
+      Array.from(new Set(hexcodes), async (hexcode) => {
+        const emoji = await store.get(hexcode);
+        if (emoji) {
+          emojis.set(hexcode, emoji);
+        } else {
+          const baseEmoji = await skins.get(IDBKeyRange.only(hexcode));
+          if (baseEmoji)
+            emojis.set(hexcode, skinHexcodeToEmoji(hexcode, baseEmoji));
+        }
+      }),
+    ),
+  );
   return emojis;
 }
 

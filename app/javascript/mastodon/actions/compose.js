@@ -539,7 +539,8 @@ const fetchComposeSuggestionsAccounts = throttle((dispatch, token) => {
 
 const fetchComposeSuggestionsEmojis = (dispatch, token) => {
   dispatch(clearComposeSuggestions());
-  searchComposeSuggestionsEmojiController = new AbortController();
+  const controller = new AbortController();
+  searchComposeSuggestionsEmojiController = controller;
 
   void emojiMartSearch({
     token,
@@ -547,13 +548,15 @@ const fetchComposeSuggestionsEmojis = (dispatch, token) => {
     // Once we replace the legacy picker we can remove this and use the actual locale of the user.
     locale: 'en',
     limit: 5,
-    signal: searchComposeSuggestionsEmojiController.signal,
+    signal: controller.signal,
   }).then((results) => {
-    if (results) {
+    if (results && !controller.signal.aborted) {
       dispatch(readyComposeSuggestionsEmojis(token, results));
     }
   }).finally(() => {
-    searchComposeSuggestionsEmojiController = undefined;
+    if (searchComposeSuggestionsEmojiController === controller) {
+      searchComposeSuggestionsEmojiController = undefined;
+    }
   });
 }
 
