@@ -1,8 +1,7 @@
 import type { ComponentPropsWithoutRef, FC } from 'react';
 
-import { EmojiHTML } from '../emoji/html';
-
 import type { DisplayNameProps } from './index';
+import { DisplayNameText } from './text';
 
 export const DisplayNameSimple: FC<
   Omit<DisplayNameProps, 'variant'> & ComponentPropsWithoutRef<'span'>
@@ -13,12 +12,7 @@ export const DisplayNameSimple: FC<
 
   return (
     <bdi>
-      <EmojiHTML
-        {...props}
-        as='span'
-        htmlString={account.display_name_html}
-        extraEmojis={account.emojis}
-      />
+      <DisplayNameText {...props} as='span' account={account} />
     </bdi>
   );
 };

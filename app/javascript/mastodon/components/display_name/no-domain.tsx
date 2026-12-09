@@ -3,10 +3,10 @@ import type { ComponentPropsWithoutRef, FC } from 'react';
 import classNames from 'classnames';
 
 import { AnimateEmojiProvider } from '../emoji/context';
-import { EmojiHTML } from '../emoji/html';
 import { Skeleton } from '../skeleton';
 
 import type { DisplayNameProps } from './index';
+import { DisplayNameText } from './text';
 
 export const DisplayNameWithoutDomain: FC<
   Omit<DisplayNameProps, 'variant'> & ComponentPropsWithoutRef<'span'>
@@ -19,11 +19,10 @@ export const DisplayNameWithoutDomain: FC<
     >
       <bdi>
         {account ? (
-          <EmojiHTML
+          <DisplayNameText
+            account={account}
             className='display-name__html'
-            htmlString={account.display_name_html}
             as='strong'
-            extraEmojis={account.emojis}
           />
         ) : (
           <strong className='display-name__html'>
