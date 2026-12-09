@@ -2,6 +2,12 @@ import { Record as ImmutableRecord, mergeDeep } from 'immutable';
 
 import { combineReducers } from 'redux-immutable';
 
+import { createTimelineDeletion } from '../actions/timelines';
+import {
+  removeTimelineEntries,
+  timelineDeleteBatch,
+} from '../actions/timelines_typed';
+
 import { accountsReducer } from './accounts';
 import { accountsFamiliarFollowersReducer } from './accounts_familiar_followers';
 import { accountsMapReducer } from './accounts_map';
@@ -100,7 +106,39 @@ const initialRootState = Object.fromEntries(
 
 const RootStateRecord = ImmutableRecord(initialRootState, 'RootState');
 
-export const rootReducer = combineReducers(reducers, RootStateRecord);
+const combinedReducer = combineReducers(reducers, RootStateRecord);
+
+function withTimelineDeletionBatch(
+  reduce: typeof combinedReducer,
+): typeof combinedReducer {
+  return (state, action) => {
+    if (!timelineDeleteBatch.match(action)) return reduce(state, action);
+
+    let updated = state ?? reduce(undefined, action);
+    const removed = new Set<string>();
+    for (const id of action.payload) {
+      // Resolve references against the current state, as for individual deletes.
+      const deletion = createTimelineDeletion(updated, id);
+      if (deletion.payload.reblogOf !== null) {
+        updated = reduce(updated, deletion);
+      } else {
+        removed.add(id);
+        for (const reference of deletion.payload.references)
+          removed.add(reference);
+        updated = reduce(updated, {
+          ...deletion,
+          payload: { ...deletion.payload, skipTimelineUpdate: true },
+        });
+      }
+    }
+
+    return removed.size
+      ? reduce(updated, removeTimelineEntries([...removed]))
+      : updated;
+  };
+}
+
+export const rootReducer = withTimelineDeletionBatch(combinedReducer);
 
 export function reducerWithInitialState(
   ...stateOverrides: Record<string, unknown>[]
@@ -110,5 +148,7 @@ export function reducerWithInitialState(
     initialStateRecord,
     'RootState',
   );
-  return combineReducers(reducers, PatchedRootStateRecord);
+  return withTimelineDeletionBatch(
+    combineReducers(reducers, PatchedRootStateRecord),
+  );
 }

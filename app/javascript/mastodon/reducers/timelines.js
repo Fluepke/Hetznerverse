@@ -23,6 +23,7 @@ import {
 import {
   timelineDelete,
   timelineDeleteStatus,
+  removeTimelineEntries,
   isTimelineKeyPinned,
   isNonStatusId,
 } from '../actions/timelines_typed';
@@ -235,12 +236,11 @@ const updateTimeline = (state, timeline, statusId, usePendingItems) => {
   }));
 };
 
-const deleteStatus = (state, id, references, exclude_account = null) => {
-  const deletedIds = [id, ...references];
+const deleteStatuses = (state, deletedIds, exclude_account = null) => {
   const deleted = new Set(deletedIds);
   const removeDeleted = list => {
     const index = indexedTimelineIds.get(list);
-    if (index ? !deletedIds.some(statusId => index.has(statusId)) : deleted.size === 1 && !list.includes(id)) {
+    if (index ? !deletedIds.some(statusId => index.has(statusId)) : deleted.size === 1 && !list.includes(deletedIds[0])) {
       return list;
     }
 
@@ -258,6 +258,9 @@ const deleteStatus = (state, id, references, exclude_account = null) => {
   });
   return state;
 };
+
+const deleteStatus = (state, id, references, excludeAccount) =>
+  deleteStatuses(state, [id, ...references], excludeAccount);
 
 const deleteStatusFromTimeline = (state, statusId, timelineKey) => {
   const helper = list => list.filterNot((status) => status === statusId);
@@ -363,7 +366,11 @@ export default function timelines(state = initialState, action) {
     );
   default:
     if (timelineDelete.match(action)) {
-      return deleteStatus(state, action.payload.statusId, action.payload.references, action.payload.reblogOf);
+      return action.payload.skipTimelineUpdate
+        ? state
+        : deleteStatus(state, action.payload.statusId, action.payload.references, action.payload.reblogOf);
+    } else if (removeTimelineEntries.match(action)) {
+      return deleteStatuses(state, action.payload);
     } else if (timelineDeleteStatus.match(action)) {
       return deleteStatusFromTimeline(state, action.payload.statusId, action.payload.timelineKey);
     } else if (blockAccountSuccess.match(action) || muteAccountSuccess.match(action)) {

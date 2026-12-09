@@ -6,6 +6,11 @@ interface DeferredPosts {
   publish: (statuses: ApiStatusJSON[]) => void;
 }
 
+interface DeferredDeletions {
+  ids: string[];
+  publish: (ids: string[]) => void;
+}
+
 const homeScrollbarDrags = new WeakMap<
   GetState,
   ReturnType<typeof trackHomeScrollbarDrag>
@@ -64,7 +69,7 @@ function isHomeScrollbarPress({ target, clientX, clientY }: PointerEvent) {
 // press in the document gutter or a Home column's vertical scrollbar.
 export function trackHomeScrollbarDrag(getState: GetState) {
   const listeners = new AbortController();
-  const deferred: ((() => void) | DeferredPosts)[] = [];
+  const deferred: ((() => void) | DeferredPosts | DeferredDeletions)[] = [];
   let afterRelease: Set<() => void> | undefined;
   let drag: AbortController | undefined;
 
@@ -73,7 +78,8 @@ export function trackHomeScrollbarDrag(getState: GetState) {
     afterRelease = undefined;
     for (const update of deferred.splice(0)) {
       if (typeof update === 'function') update();
-      else update.publish(update.statuses);
+      else if ('statuses' in update) update.publish(update.statuses);
+      else update.publish(update.ids);
     }
     if (callbacks) {
       for (const notify of callbacks) notify();
@@ -134,9 +140,28 @@ export function trackHomeScrollbarDrag(getState: GetState) {
       }
 
       const previous = deferred.at(-1);
-      if (typeof previous === 'object' && previous.publish === publish)
+      if (
+        typeof previous === 'object' &&
+        'statuses' in previous &&
+        previous.publish === publish
+      )
         previous.statuses.push(status);
       else deferred.push({ statuses: [status], publish });
+    },
+    runDeletion(id: string, publish: DeferredDeletions['publish']) {
+      if (!drag) {
+        publish([id]);
+        return;
+      }
+
+      const previous = deferred.at(-1);
+      if (
+        typeof previous === 'object' &&
+        'ids' in previous &&
+        previous.publish === publish
+      )
+        previous.ids.push(id);
+      else deferred.push({ ids: [id], publish });
     },
     dispose() {
       listeners.abort();

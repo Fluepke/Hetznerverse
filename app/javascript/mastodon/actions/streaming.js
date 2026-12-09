@@ -18,6 +18,7 @@ import {
   updateTimeline,
   updateHeldHomeTimeline,
   deleteFromTimelines,
+  deleteHeldTimelineStatuses,
   expandHomeTimeline,
   connectTimeline,
   disconnectTimeline,
@@ -85,6 +86,8 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
     const publishHeldPosts = (statuses) => dispatch(updateHeldHomeTimeline(statuses));
     /** @param {import('../api_types/statuses').ApiStatusJSON[]} statuses */
     const publishHeldEdits = (statuses) => dispatch(updateHeldStatuses(statuses));
+    /** @param {string[]} ids */
+    const publishHeldDeletions = (ids) => dispatch(deleteHeldTimelineStatuses(ids));
 
     /**
      * @param {FallbackFunction} fallback
@@ -150,7 +153,12 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
           break;
         }
         case 'delete':
-          applyWhenScrollbarIdle(() => dispatch(deleteFromTimelines(data.payload, { batch })));
+          if (typeof data.payload !== 'string') break;
+          if (scrollbar?.held) {
+            scrollbar.runDeletion(data.payload, publishHeldDeletions);
+          } else {
+            dispatch(deleteFromTimelines(data.payload, { batch }));
+          }
           break;
         case 'notification': {
           // @ts-expect-error

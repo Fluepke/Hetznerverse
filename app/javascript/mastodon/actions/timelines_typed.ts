@@ -205,7 +205,16 @@ export const timelineDelete = createAction<{
   accountId: string;
   references: string[];
   reblogOf: string | null;
+  skipTimelineUpdate?: true;
 }>('timelines/delete');
+
+export const timelineDeleteBatch = createAction<string[]>(
+  'timelines/deleteBatch',
+);
+
+export const removeTimelineEntries = createAction<string[]>(
+  'timelines/removeEntries',
+);
 
 export const timelineDeleteStatus = createAction<{
   statusId: string;

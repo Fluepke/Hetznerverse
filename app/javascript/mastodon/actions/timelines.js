@@ -7,7 +7,7 @@ import { usePendingItems as preferPendingItems } from 'mastodon/initial_state';
 import { getHomeScrollbarDrag } from 'mastodon/utils/scrollbar_drag';
 
 import { importFetchedStatus, importFetchedStatuses, publishIndependentStatusBatches } from './importer';
-import { isNonStatusId, timelineDelete } from './timelines_typed';
+import { isNonStatusId, timelineDelete, timelineDeleteBatch } from './timelines_typed';
 
 export { disconnectTimeline } from './timelines_typed';
 
@@ -107,17 +107,25 @@ export function updateHeldHomeTimeline(statuses) {
   };
 }
 
+export function createTimelineDeletion(state, id) {
+  const status = state.getIn(['statuses', id]);
+  const accountId = status?.get('account');
+  const references = state.get('timelineStatusFilters').boosts.get(id)?.toArray() ?? [];
+  const reblogOf = status?.get('reblog', null) ?? null;
+  return timelineDelete({ statusId: id, accountId, references, reblogOf });
+}
+
 export function deleteFromTimelines(id, { batch = false } = {}) {
   return (dispatch, getState) => {
-    const state = getState();
-    const status = state.getIn(['statuses', id]);
-    const accountId = status?.get('account');
-    const references = state.get('timelineStatusFilters').boosts.get(id)?.toArray() ?? [];
-    const reblogOf = status?.get('reblog', null) ?? null;
-
-    const action = timelineDelete({ statusId: id, accountId, references, reblogOf });
+    const action = createTimelineDeletion(getState(), id);
     dispatch(batch ? { ...action, meta: { [SHOULD_AUTOBATCH]: true } } : action);
   };
+}
+
+export function deleteHeldTimelineStatuses(ids) {
+  if (ids.length === 1) return deleteFromTimelines(ids[0], { batch: true });
+
+  return { ...timelineDeleteBatch(ids), meta: { [SHOULD_AUTOBATCH]: true } };
 }
 
 export function clearTimeline(timeline) {
