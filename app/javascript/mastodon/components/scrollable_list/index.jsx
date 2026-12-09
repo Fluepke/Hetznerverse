@@ -69,11 +69,30 @@ class ScrollableList extends PureComponent {
 
   intersectionObserverWrapper = new IntersectionObserverWrapper();
 
+  canLoadMore () {
+    const { hasMore, isLoading, onLoadMore } = this.props;
+    return hasMore && !isLoading && !!onLoadMore;
+  }
+
   handleScroll = throttle(() => {
+    if (this.scrollCheckFrame != null || this.scrollCheckTask != null) return;
+    if (!this.props.onScroll && !this.props.onScrollToTop && !this.canLoadMore()) return;
+
+    // Let this frame's scroll handlers and rendering settle before reading layout.
+    this.scrollCheckFrame = requestAnimationFrame(() => {
+      this.scrollCheckFrame = null;
+      this.scrollCheckTask = setTimeout(this.updateScrollState, 0);
+    });
+  }, 150, {
+    trailing: true,
+  });
+
+  updateScrollState = () => {
+    this.scrollCheckTask = null;
     if (!this.node) return;
 
-    const { onLoadMore, hasMore, isLoading, onScrollToTop, onScroll } = this.props;
-    const canLoadMore = onLoadMore && hasMore && !isLoading;
+    const { onLoadMore, onScrollToTop, onScroll } = this.props;
+    const canLoadMore = this.canLoadMore();
     if (!canLoadMore && !onScrollToTop && !onScroll) return;
 
     const scrollTop = this.getScrollTop();
@@ -86,9 +105,7 @@ class ScrollableList extends PureComponent {
     } else if (onScroll) {
       onScroll();
     }
-  }, 150, {
-    trailing: true,
-  });
+  };
 
   _getScrollingElement = () => {
     if (this.props.bindToDocument) {
@@ -232,6 +249,8 @@ class ScrollableList extends PureComponent {
 
   keepAnchorThroughNextPaint (article, committedTop) {
     cancelAnimationFrame(this.anchorFrame);
+    cancelAnimationFrame(this.scrollCheckFrame);
+    clearTimeout(this.scrollCheckTask);
     let expectedScrollTop = this.getScrollTop();
     let top = committedTop;
     let framesLeft = 2;
