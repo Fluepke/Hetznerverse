@@ -156,7 +156,8 @@ export function expandTimeline(timelineId, path, params = {}) {
       const resolvedGapAfter = gapAfter && response.status === 200 && response.data.length < homeCatchUpLimit
         ? gapAfter : undefined;
 
-      dispatch(importFetchedStatuses(response.data));
+      // The success action below notifies subscribers in the same turn.
+      dispatch(importFetchedStatuses(response.data, { batch: true }));
       dispatch(expandTimelineSuccess(timelineId, response.data, next ? next.uri : null, response.status === 206, isLoadingRecent, isLoadingMore, isLoadingRecent && preferPendingItems, resolvedGapAfter));
 
       if (timelineId === 'home' && !isLoadingMore && !isLoadingRecent) {
