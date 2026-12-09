@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useId } from 'react';
+import { memo, useState, useCallback, useId } from 'react';
 
 import { FormattedMessage, useIntl } from 'react-intl';
 
@@ -10,36 +10,37 @@ import { useSelectableClick } from '@/mastodon/hooks/useSelectableClick';
 
 import { Button, IconButton } from '../button';
 import { Popover } from '../popover';
+import type { PopoverChildProps } from '../popover';
 
 import classes from './styles.module.scss';
 
-export const AltTextBadge: React.FC<{
+interface AltTextBadgeProps {
   description: string;
   className?: string;
-}> = ({ description, className }) => {
-  const intl = useIntl();
+}
+
+export const AltTextBadge = memo(function AltTextBadge({
+  description,
+  className,
+}: AltTextBadgeProps) {
   const uniqueId = useId();
   const popoverId = `${uniqueId}-popover`;
   const titleId = `${uniqueId}-title`;
-  const [buttonElement, setButtonElement] = useState<HTMLButtonElement | null>(
+  const [openReference, setOpenReference] = useState<HTMLButtonElement | null>(
     null,
   );
-  const popoverRef = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
-
-  const handleClick = useCallback(() => {
-    setOpen((v) => !v);
-    setTimeout(() => {
-      popoverRef.current?.focus();
-    }, 0);
-  }, [setOpen]);
+  const handleClick = useCallback<React.MouseEventHandler<HTMLButtonElement>>(
+    (event) => {
+      const button = event.currentTarget;
+      setOpenReference((open) => (open ? null : button));
+    },
+    [],
+  );
 
   const handleClose = useCallback(() => {
-    setOpen(false);
-    buttonElement?.focus();
-  }, [buttonElement]);
-
-  const [handleMouseDown, handleMouseUp] = useSelectableClick(handleClose);
+    setOpenReference(null);
+    openReference?.focus({ preventScroll: true });
+  }, [openReference]);
 
   return (
     <>
@@ -48,11 +49,10 @@ export const AltTextBadge: React.FC<{
         type='button'
         color='media'
         expandHitArea={3}
-        ref={setButtonElement}
         className={classNames('media-gallery__alt__label', className)}
         onClick={handleClick}
-        aria-expanded={open}
-        aria-controls={popoverId}
+        aria-expanded={openReference !== null}
+        aria-controls={openReference ? popoverId : undefined}
         aria-haspopup='dialog'
         tooltip={{
           type: 'description',
@@ -68,51 +68,76 @@ export const AltTextBadge: React.FC<{
         {/* Not translatable so it stays compact, like an icon */}
       </Button>
 
-      <Popover
-        isOpen={open}
-        onClose={handleClose}
-        reference={buttonElement}
-        placement='bottom-start'
-        offset={4}
-      >
-        {({ props }) => (
-          <div {...props} className='hover-card-controller'>
-            <div // eslint-disable-line jsx-a11y/no-noninteractive-element-interactions
-              className='info-tooltip dropdown-animation'
-              role='dialog'
-              aria-labelledby={titleId}
-              ref={popoverRef}
-              id={popoverId}
-              onMouseDown={handleMouseDown}
-              onMouseUp={handleMouseUp}
-              // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-              tabIndex={0}
-            >
-              <h4 id={titleId}>
-                <FormattedMessage
-                  id='alt_text_badge.title'
-                  defaultMessage='Image description'
-                />
-              </h4>
-
-              <IconButton
-                icon={XIcon}
-                onClick={handleClose}
-                variant='ghost'
-                className={classes.closeButton}
-                tooltipPlacement='top'
-              >
-                {intl.formatMessage({
-                  id: 'lightbox.close',
-                  defaultMessage: 'Close',
-                })}
-              </IconButton>
-
-              <p>{description}</p>
-            </div>
-          </div>
-        )}
-      </Popover>
+      {openReference && (
+        <Popover
+          isOpen
+          onClose={handleClose}
+          reference={openReference}
+          placement='bottom-start'
+          offset={4}
+        >
+          {({ props }) => (
+            <AltTextDialog
+              popoverProps={props}
+              popoverId={popoverId}
+              titleId={titleId}
+              description={description}
+              onClose={handleClose}
+            />
+          )}
+        </Popover>
+      )}
     </>
+  );
+});
+
+function focusDialog(node: HTMLDivElement | null) {
+  node?.focus({ preventScroll: true });
+}
+
+const AltTextDialog: React.FC<{
+  popoverProps: PopoverChildProps;
+  popoverId: string;
+  titleId: string;
+  description: string;
+  onClose: () => void;
+}> = ({ popoverProps, popoverId, titleId, description, onClose }) => {
+  const intl = useIntl();
+  const [handleMouseDown, handleMouseUp] = useSelectableClick(onClose);
+
+  return (
+    <div {...popoverProps} className='hover-card-controller'>
+      <div // eslint-disable-line jsx-a11y/no-noninteractive-element-interactions
+        className='info-tooltip dropdown-animation'
+        role='dialog'
+        aria-labelledby={titleId}
+        ref={focusDialog}
+        id={popoverId}
+        onMouseDown={handleMouseDown}
+        onMouseUp={handleMouseUp}
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+        tabIndex={0}
+      >
+        <h4 id={titleId}>
+          <FormattedMessage
+            id='alt_text_badge.title'
+            defaultMessage='Image description'
+          />
+        </h4>
+        <IconButton
+          icon={XIcon}
+          onClick={onClose}
+          variant='ghost'
+          className={classes.closeButton}
+          tooltipPlacement='top'
+        >
+          {intl.formatMessage({
+            id: 'lightbox.close',
+            defaultMessage: 'Close',
+          })}
+        </IconButton>
+        <p>{description}</p>
+      </div>
+    </div>
   );
 };
