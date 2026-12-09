@@ -13,6 +13,33 @@
   align-items: stretch;
   overflow: hidden;
   position: relative;
+
+  &__change {
+    --number-shift: 100%;
+
+    position: relative;
+    animation: animated-number-slide 200ms linear;
+
+    &--increase {
+      --number-shift: -100%;
+    }
+  }
+
+  &__previous {
+    position: absolute;
+    top: calc(-1 * var(--number-shift));
+    inset-inline-start: 0;
+  }
+}
+
+@keyframes animated-number-slide {
+  from {
+    transform: translateY(var(--number-shift));
+  }
+
+  to {
+    transform: translateY(0);
+  }
 }
 
 .link-button {
