@@ -1,4 +1,4 @@
-import { createReducer, isAnyOf } from '@reduxjs/toolkit';
+import { createReducer, current, isAnyOf } from '@reduxjs/toolkit';
 
 import {
   authorizeFollowRequestSuccess,
@@ -343,18 +343,18 @@ function fillNotificationsGap(
 
   // replace the gap with the notifications + a new gap
 
-  const newerGroupKeys = groups
-    .slice(0, gapIndex)
-    .filter(isNotificationGroup)
-    .map((group) => group.group_key);
+  const merged = groups.slice(0, gapIndex);
+  const newerGroupKeys = new Set<string>();
+  for (const group of merged) {
+    if (isNotificationGroup(group)) newerGroupKeys.add(group.group_key);
+  }
 
-  const toInsert: NotificationGroupsState['groups'] = notifications
-    .map((json) => createNotificationGroupFromJSON(json))
-    .filter((notification) => !newerGroupKeys.includes(notification.group_key));
-
-  const apiGroupKeys = (toInsert as NotificationGroup[]).map(
-    (group) => group.group_key,
-  );
+  const insertedGroupKeys = new Set<string>();
+  for (const json of notifications) {
+    if (newerGroupKeys.has(json.group_key)) continue;
+    insertedGroupKeys.add(json.group_key);
+    merged.push(createNotificationGroupFromJSON(json));
+  }
 
   const sinceId = gap.sinceId;
   if (
@@ -367,27 +367,25 @@ function fillNotificationsGap(
   ) {
     // If we get an empty page, it means we reached the bottom, so we do not need to insert a new gap
     // Similarly, if we've fetched more than the gap's, this means we have completely filled it
-    toInsert.push({
+    merged.push({
       type: 'gap',
       maxId: notifications.at(-1)?.page_max_id,
       sinceId,
     } satisfies NotificationGap);
   }
 
-  // Remove older groups covered by the API
-  groups = groups.filter(
-    (groupOrGap) =>
-      groupOrGap.type !== 'gap' && !apiGroupKeys.includes(groupOrGap.group_key),
-  );
+  for (let index = gapIndex + 1; index < groups.length; index++) {
+    const group = groups[index];
+    if (
+      group &&
+      (group.type === 'gap' || !insertedGroupKeys.has(group.group_key))
+    ) {
+      merged.push(group);
+    }
+  }
 
-  // Replace the gap with API results (+ the new gap if needed)
-  groups.splice(gapIndex, 1, ...toInsert);
-
-  // Finally, merge any adjacent gaps that could have been created by filtering
-  // groups earlier
-  mergeGaps(groups);
-
-  return groups;
+  mergeGaps(merged);
+  return merged;
 }
 
 // Ensure the groups list starts with a gap, mutating it to prepend one if needed
@@ -446,7 +444,8 @@ export const notificationGroupsReducer = createReducer<NotificationGroupsState>(
       })
       .addCase(fetchNotificationsGap.fulfilled, (state, action) => {
         state.groups = fillNotificationsGap(
-          state.groups,
+          // Read the existing groups without creating drafts for every row.
+          current(state).groups,
           action.meta.arg.gap,
           action.payload.notifications,
         );
