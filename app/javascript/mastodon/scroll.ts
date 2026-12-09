@@ -1,3 +1,5 @@
+import { reduceMotion } from './initial_state';
+
 const easingOutQuint = (
   x: number,
   t: number,
@@ -47,15 +49,15 @@ export const scrollRight = (node: Element, position: number) =>
     }
   });
 
-export const scrollTop = (
-  node: Element,
-  { callback, ...rest }: IdleRequestOptions & { callback?: () => void } = {},
-) =>
-  requestIdleCallback(() => {
-    if (isScrollBehaviorSupported) {
-      node.scrollTo({ top: 0, behavior: 'smooth' });
-    } else {
-      scroll(node, 'scrollTop', 0);
-    }
-    callback?.();
-  }, rest);
+export const scrollTop = (node: Element) => {
+  const skipMotion =
+    reduceMotion ||
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (isScrollBehaviorSupported) {
+    node.scrollTo({ top: 0, behavior: skipMotion ? 'instant' : 'smooth' });
+  } else if (skipMotion) {
+    node.scrollTop = 0;
+  } else {
+    scroll(node, 'scrollTop', 0);
+  }
+};
