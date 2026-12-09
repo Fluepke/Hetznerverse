@@ -47,7 +47,12 @@ const play = (audio: HTMLAudioElement) => {
     }
   }
 
-  void audio.play();
+  void audio.play().catch((error: unknown) => {
+    // A newer notification can interrupt a pending play when it restarts the sound.
+    if (error instanceof DOMException && error.name === 'AbortError') return;
+
+    console.error('Could not play notification sound', error);
+  });
 };
 
 export const soundsMiddleware = (): Middleware<

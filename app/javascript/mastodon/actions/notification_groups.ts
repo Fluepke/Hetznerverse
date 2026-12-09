@@ -24,6 +24,7 @@ import {
 import type { AppDispatch, RootState } from 'mastodon/store';
 import {
   createAppAsyncThunk,
+  createAppThunk,
   createDataLoadingThunk,
 } from 'mastodon/store/typed_functions';
 
@@ -179,7 +180,8 @@ export const pollRecentNotifications = createDataLoadingThunk(
   },
 );
 
-export const processNewNotificationForGroups = createAppAsyncThunk(
+// Commit a received group before the next stream event can delete its post.
+export const processNewNotificationForGroups = createAppThunk(
   'notificationGroups/processNew',
   (notification: ApiNotificationJSON, { dispatch, getState }) => {
     const state = getState();

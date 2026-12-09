@@ -113,7 +113,7 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
       },
 
       onReceive(data) {
-        if (data.event !== 'update' && data.event !== 'status.update' && data.event !== 'delete') scrollbar?.flush();
+        if (data.event !== 'update' && data.event !== 'status.update' && data.event !== 'delete' && data.event !== 'notification') scrollbar?.flush();
 
         switch (data.event) {
         case 'update': {
@@ -138,9 +138,11 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
         case 'notification': {
           // @ts-expect-error
           const notificationJSON = JSON.parse(data.payload);
-          dispatch(updateNotifications(notificationJSON, messages, locale));
-          // TODO: remove this once the groups feature replaces the previous one
-          dispatch(processNewNotificationForGroups(notificationJSON));
+          applyWhenScrollbarIdle(() => {
+            dispatch(updateNotifications(notificationJSON, messages, locale));
+            // TODO: remove this once the groups feature replaces the previous one
+            dispatch(processNewNotificationForGroups(notificationJSON));
+          });
           break;
         }
         case 'notifications_merged': {

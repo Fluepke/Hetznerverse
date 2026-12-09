@@ -476,7 +476,7 @@ export const notificationGroupsReducer = createReducer<NotificationGroupsState>(
         updateLastReadId(state);
         trimNotifications(state);
       })
-      .addCase(processNewNotificationForGroups.fulfilled, (state, action) => {
+      .addCase(processNewNotificationForGroups, (state, action) => {
         if (action.payload) {
           const { notification, groupedTypes } = action.payload;
 
