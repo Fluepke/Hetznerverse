@@ -6,7 +6,7 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import classNames from 'classnames';
 import { Link } from 'react-router-dom';
 
-import { lruMemoize } from '@reduxjs/toolkit';
+import { lruMemoize, weakMapMemoize } from '@reduxjs/toolkit';
 
 import { shouldPolyfill } from '@formatjs/intl-durationformat/should-polyfill.js';
 import { PlayIcon } from '@phosphor-icons/react';
@@ -37,6 +37,7 @@ import {
   selectStatusLoadingState,
 } from '@/mastodon/selectors/statuses';
 import { useAppDispatch, useAppSelector } from '@/mastodon/store';
+import type { RootState } from '@/mastodon/store';
 
 import { Avatar } from '../avatar';
 import { Button } from '../button';
@@ -469,24 +470,45 @@ const QuotedStatusLink: React.FC<{
   return <CardBody noClamp>{link}</CardBody>;
 };
 
+const getQuoteErrorView = weakMapMemoize(
+  (
+    loading: ReturnType<typeof selectStatusLoadingState>,
+    filter: ReturnType<typeof selectStatusFilters>,
+    hiddenAccount: boolean,
+  ) => ({ ...loading, ...filter, hiddenAccount }),
+);
+
+function selectQuoteErrorView(
+  state: RootState,
+  quoteId: StatusQuoteProps['quoted_status'],
+  contextType: ReturnType<typeof useStatusContext>['contextType'],
+) {
+  const loading = selectStatusLoadingState(state, quoteId, contextType);
+  const filter = selectStatusFilters(state, quoteId, contextType);
+  const accountId = loading.status?.account.id;
+  const hiddenAccount = !!(accountId && selectAccountHidden(state, accountId));
+
+  return getQuoteErrorView(loading, filter, hiddenAccount);
+}
+
 function useQuoteError({
   quoted_status: quoteId,
   state: quoteState,
   parentId,
 }: StatusQuoteProps) {
   const { contextType } = useStatusContext();
-  const { state: loadingState, status: quote } = useAppSelector((state) =>
-    selectStatusLoadingState(state, quoteId, contextType),
-  );
-  const { filters, filterAction } = useAppSelector((state) =>
-    selectStatusFilters(state, quoteId, contextType),
+  const {
+    state: loadingState,
+    status: quote,
+    filters,
+    filterAction,
+    hiddenAccount,
+  } = useAppSelector((state) =>
+    selectQuoteErrorView(state, quoteId, contextType),
   );
 
   const accountId = quote?.account.id;
-  const account = useAppSelector((state) =>
-    selectPlainAccount(state, accountId),
-  );
-  const quoteAuthorName = account?.acct;
+  const quoteAuthorName = quote?.account.acct;
   const accountDomain = quoteAuthorName?.split('@')[1];
   const dispatch = useAppDispatch();
   const onRevealAccount = useCallback(() => {
@@ -494,10 +516,6 @@ function useQuoteError({
       dispatch(revealAccount({ id: accountId }));
     }
   }, [dispatch, accountId]);
-
-  const hiddenAccount = useAppSelector(
-    (state) => accountId && selectAccountHidden(state, accountId),
-  );
 
   let message: React.ReactNode = null;
   let action: VoidFunction | null = null;
