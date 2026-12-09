@@ -20,6 +20,7 @@ const hotkeyPriority = { singleKey: 0, combo: 1, sequence: 2 } as const;
  */
 type KeyMatcher = (
   event: KeyboardEvent,
+  key: string,
   bufferedKeys?: string[],
 ) => {
   /**
@@ -37,12 +38,9 @@ type KeyMatcher = (
  * Matches a single key
  */
 function just(keyName: string): KeyMatcher {
-  return (event) => ({
+  return (event, key) => ({
     isMatch:
-      normalizeKey(event.key) === keyName &&
-      !event.altKey &&
-      !event.ctrlKey &&
-      !event.metaKey,
+      key === keyName && !event.altKey && !event.ctrlKey && !event.metaKey,
     priority: hotkeyPriority.singleKey,
   });
 }
@@ -51,8 +49,9 @@ function just(keyName: string): KeyMatcher {
  * Matches any single key out of those provided
  */
 function any(...keys: string[]): KeyMatcher {
-  return (event) => ({
-    isMatch: keys.some((keyName) => just(keyName)(event).isMatch),
+  return (event, key) => ({
+    isMatch:
+      keys.includes(key) && !event.altKey && !event.ctrlKey && !event.metaKey,
     priority: hotkeyPriority.singleKey,
   });
 }
@@ -61,11 +60,11 @@ function any(...keys: string[]): KeyMatcher {
  * Matches any matcher function out of those provided
  */
 function anyMatcher(...matchers: KeyMatcher[]): KeyMatcher {
-  return (event) => {
+  return (event, key, bufferedKeys) => {
     let match: ReturnType<KeyMatcher> | undefined;
 
     for (const matcher of matchers) {
-      const matcherResult = matcher(event);
+      const matcherResult = matcher(event, key, bufferedKeys);
       if (matcherResult.isMatch) {
         match = matcherResult;
         break;
@@ -97,22 +96,14 @@ function optionPlus(key: string): KeyMatcher {
  * Matches when all provided keys are pressed in sequence.
  */
 function sequence(...sequence: string[]): KeyMatcher {
-  return (event, bufferedKeys) => {
-    const lastKeyInSequence = sequence.at(-1);
-    const startOfSequence = sequence.slice(0, -1);
-    const relevantBufferedKeys = bufferedKeys?.slice(-startOfSequence.length);
-
-    const bufferMatchesStartOfSequence =
-      !!relevantBufferedKeys &&
-      startOfSequence.join('') === relevantBufferedKeys.join('');
-
-    return {
-      isMatch:
-        bufferMatchesStartOfSequence &&
-        normalizeKey(event.key) === lastKeyInSequence,
-      priority: hotkeyPriority.sequence,
-    };
-  };
+  const lastKey = sequence.at(-1);
+  const prefix = sequence.slice(0, -1).join('');
+  const prefixLength = sequence.length - 1;
+  return (_event, key, bufferedKeys) => ({
+    isMatch:
+      key === lastKey && bufferedKeys?.slice(-prefixLength).join('') === prefix,
+    priority: hotkeyPriority.sequence,
+  });
 }
 
 /**
@@ -171,6 +162,10 @@ const hotkeyMatcherMap = {
 } as const;
 
 export type HotkeyName = keyof typeof hotkeyMatcherMap;
+const hotkeyMatchers = Object.entries(hotkeyMatcherMap) as [
+  HotkeyName,
+  KeyMatcher,
+][];
 
 export type HotkeyHandlerFunction =
   // When a handler returns a boolean, it should indicate whether the
@@ -214,33 +209,18 @@ export function useHotkeys<T extends HTMLElement>(handlers: HotkeyHandlerMap) {
         );
 
       if (shouldHandleEvent) {
-        const matchCandidates: {
-          // A candidate can have an undefined handler if it's matched,
-          // but handled in a parent component rather than this one.
-          handler: HotkeyHandlerFunction | undefined;
-          priority: number;
-        }[] = [];
-
-        (Object.keys(hotkeyMatcherMap) as HotkeyName[]).forEach(
-          (handlerName) => {
-            const handler = handlersRef.current[handlerName];
-            const hotkeyMatcher = hotkeyMatcherMap[handlerName];
-
-            const { isMatch, priority } = hotkeyMatcher(
-              event,
-              bufferedKeys.current,
-            );
-
-            if (isMatch) {
-              matchCandidates.push({ handler, priority });
-            }
-          },
-        );
-
-        // Sort all matches by priority
-        matchCandidates.sort((a, b) => b.priority - a.priority);
-
-        const bestMatchingHandler = matchCandidates.at(0)?.handler;
+        const key = normalizeKey(event.key);
+        let bestPriority = -1;
+        let bestMatchingHandler: HotkeyHandlerFunction | undefined;
+        for (const [name, match] of hotkeyMatchers) {
+          const { isMatch, priority } = match(event, key, bufferedKeys.current);
+          if (isMatch && priority > bestPriority) {
+            bestPriority = priority;
+            // Let an ancestor handle an unmatched local sequence instead of
+            // triggering a lower-priority shortcut for its final key.
+            bestMatchingHandler = handlersRef.current[name];
+          }
+        }
         if (bestMatchingHandler) {
           const wasHandled = bestMatchingHandler(event);
           if (wasHandled !== false) {
@@ -250,7 +230,7 @@ export function useHotkeys<T extends HTMLElement>(handlers: HotkeyHandlerMap) {
         }
 
         // Add last keypress to buffer
-        bufferedKeys.current.push(normalizeKey(event.key));
+        bufferedKeys.current.push(key);
 
         // Reset the timeout
         if (sequenceTimer.current) {
