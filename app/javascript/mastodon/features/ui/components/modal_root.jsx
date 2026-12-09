@@ -22,7 +22,6 @@ import {
 } from '@/mastodon/features/ui/util/async-components';
 
 import { ActionsModal } from './actions_modal';
-import AudioModal from './audio_modal';
 import { BoostModal } from './boost_modal';
 import Bundle from './bundle';
 import { ImageModal } from './image_modal';
@@ -33,7 +32,7 @@ import VideoModal from './video_modal';
 export const MODAL_COMPONENTS = {
   'MEDIA': () => Promise.resolve({ default: MediaModal }),
   'VIDEO': () => Promise.resolve({ default: VideoModal }),
-  'AUDIO': () => Promise.resolve({ default: AudioModal }),
+  'AUDIO': () => import('./audio_modal'),
   'IMAGE': () => Promise.resolve({ default: ImageModal }),
   'BOOST': () => Promise.resolve({ default: BoostModal }),
   'CONFIRM': deferredModal('ConfirmationModal'),

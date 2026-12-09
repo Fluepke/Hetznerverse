@@ -1,12 +1,13 @@
-import { useCallback } from 'react';
+import { lazy, Suspense, useCallback } from 'react';
 
 import { removePictureInPicture } from 'mastodon/actions/picture_in_picture';
-import { Audio } from 'mastodon/features/audio';
 import { Video } from 'mastodon/features/video';
 import { useAppDispatch, useAppSelector } from 'mastodon/store/typed_functions';
 
 import { Footer } from './components/footer';
 import { Header } from './components/header';
+
+const Audio = lazy(() => import('mastodon/features/audio'));
 
 export const PictureInPicture: React.FC = () => {
   const dispatch = useAppDispatch();
@@ -56,17 +57,19 @@ export const PictureInPicture: React.FC = () => {
       break;
     case 'audio':
       player = (
-        <Audio
-          src={src}
-          startTime={currentTime}
-          startVolume={volume}
-          startMuted={muted}
-          startPlaying
-          poster={poster}
-          backgroundColor={backgroundColor}
-          foregroundColor={foregroundColor}
-          accentColor={accentColor}
-        />
+        <Suspense fallback={null}>
+          <Audio
+            src={src}
+            startTime={currentTime}
+            startVolume={volume}
+            startMuted={muted}
+            startPlaying
+            poster={poster}
+            backgroundColor={backgroundColor}
+            foregroundColor={foregroundColor}
+            accentColor={accentColor}
+          />
+        </Suspense>
       );
   }
 
