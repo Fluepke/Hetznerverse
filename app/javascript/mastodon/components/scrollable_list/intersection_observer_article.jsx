@@ -21,6 +21,7 @@ export default class IntersectionObserverArticle extends Component {
   };
 
   state = {
+    isIntersecting: false,
     isHidden: false, // set to true in requestIdleCallback to trigger un-render
   };
 
@@ -74,7 +75,9 @@ export default class IntersectionObserverArticle extends Component {
 
   handleIntersection = (entry) => {
     this.entry = entry;
-    this.setState({ isIntersecting: entry.isIntersecting, isHidden: false });
+    if (entry.isIntersecting) {
+      this.setState(state => state.isIntersecting ? null : { isIntersecting: true, isHidden: false });
+    }
 
     if (!this.intersectionUpdateScheduled) {
       this.intersectionUpdateScheduled = true;
@@ -102,9 +105,10 @@ export default class IntersectionObserverArticle extends Component {
       onHeightChange(saveHeightKey, id, this.height);
     }
 
-    // Measure before replacing offscreen content with its placeholder.
+    // Measure before replacing offscreen content with its placeholder. A post
+    // that returns to the viewport before this task runs keeps its content.
     if (!this.entry.isIntersecting) {
-      this.setState((state) => state.isIntersecting || state.isHidden ? null : { isHidden: true });
+      this.setState(state => state.isHidden ? null : { isIntersecting: false, isHidden: true });
     }
   };
 
