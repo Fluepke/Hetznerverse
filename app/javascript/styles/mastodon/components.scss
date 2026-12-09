@@ -2293,7 +2293,10 @@ a.status-card {
   background-position: center center;
 }
 
-.status-card__image--placeholder {
+.status-card__image--placeholder,
+.status-card__image:has(
+  > .status-card__image-image:not([data-preview-loaded])
+) {
   background-color: var(--color-bg-primary);
 }
 

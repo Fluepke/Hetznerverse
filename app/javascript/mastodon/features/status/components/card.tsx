@@ -87,6 +87,7 @@ export const Card: React.FC<CardProps> = ({
     () => (isMap(rawCard) ? (rawCard.toJS() as CardShape) : rawCard),
     [rawCard],
   );
+  const hasBlurhash = useBlurhash && !!card?.blurhash;
 
   const [previewLoaded, setPreviewLoaded] = useState(false);
   const [embedded, setEmbedded] = useState(false);
@@ -100,9 +101,16 @@ export const Card: React.FC<CardProps> = ({
     e.stopPropagation();
   }, []);
 
-  const handleImageLoad = useCallback(() => {
-    setPreviewLoaded(true);
-  }, []);
+  const handleImageLoad = useCallback(
+    (event: React.SyntheticEvent<HTMLImageElement>) => {
+      if (hasBlurhash) {
+        setPreviewLoaded(true);
+      } else {
+        event.currentTarget.dataset.previewLoaded = 'true';
+      }
+    },
+    [hasBlurhash],
+  );
 
   const handleReveal = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
@@ -138,9 +146,9 @@ export const Card: React.FC<CardProps> = ({
   const needsPlaceholder = !revealed || !previewLoaded;
   const imageClassName = classNames(
     'status-card__image',
-    needsPlaceholder && 'status-card__image--placeholder',
+    !revealed && 'status-card__image--placeholder',
   );
-  const canvas = useBlurhash && card.blurhash && needsPlaceholder && (
+  const canvas = hasBlurhash && needsPlaceholder && (
     <Blurhash
       className='status-card__image-preview'
       hash={card.blurhash}
@@ -151,6 +159,7 @@ export const Card: React.FC<CardProps> = ({
   const thumbnailDescription = card.image_description;
   const thumbnail = (
     <img
+      key={card.image ?? ''}
       src={card.image ?? undefined}
       alt={thumbnailDescription}
       title={thumbnailDescription}
@@ -158,6 +167,7 @@ export const Card: React.FC<CardProps> = ({
       loading={lazyLoad ? 'lazy' : undefined}
       style={thumbnailStyle}
       onLoad={handleImageLoad}
+      data-preview-loaded={hasBlurhash && previewLoaded ? true : undefined}
       className='status-card__image-image'
     />
   );
