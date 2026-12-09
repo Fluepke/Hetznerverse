@@ -219,7 +219,8 @@ export const processNewNotificationForGroups = createAppThunk(
       }
     }
 
-    dispatchAssociatedRecords(dispatch, [notification]);
+    // Let the group action publish the associated records to subscribers.
+    dispatchAssociatedRecords(dispatch, [notification], { batch: true });
 
     return {
       notification,

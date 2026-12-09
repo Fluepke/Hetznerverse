@@ -6,7 +6,7 @@ import { requestNotificationPermission } from '../utils/notifications';
 
 import { fetchFollowRequests } from './accounts';
 import {
-  importFetchedAccount,
+  importFetchedAccounts,
 } from './importer';
 import { submitMarkers } from './markers';
 import { notificationsUpdate } from "./notifications_typed";
@@ -50,7 +50,7 @@ export function updateNotifications(notification, intlMessages, intlLocale) {
     dispatch(submitMarkers());
 
     // `notificationsUpdate` is still used in `user_lists` and `relationships` reducers
-    dispatch(importFetchedAccount(notification.account));
+    dispatch(importFetchedAccounts([notification.account], { batch: true }));
     dispatch(notificationsUpdate({ notification, playSound: playSound && !filtered}));
 
     // Desktop notifications

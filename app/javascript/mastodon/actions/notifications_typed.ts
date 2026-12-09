@@ -1,4 +1,4 @@
-import { createAction } from '@reduxjs/toolkit';
+import { createAction, SHOULD_AUTOBATCH } from '@reduxjs/toolkit';
 
 import type { ApiNotificationJSON } from 'mastodon/api_types/notifications';
 
@@ -12,6 +12,6 @@ export const notificationsUpdate = createAction(
     playSound: boolean;
   }) => ({
     payload: args,
-    meta: { sound: playSound ? 'boop' : undefined },
+    meta: { sound: playSound ? 'boop' : undefined, [SHOULD_AUTOBATCH]: true },
   }),
 );
