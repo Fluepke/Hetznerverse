@@ -8,6 +8,7 @@ import {
   NewspaperIcon,
   TrashIcon,
 } from '@phosphor-icons/react';
+import { weakMapMemoize } from '@reduxjs/toolkit';
 import { Helmet } from '@unhead/react/helmet';
 import { isEqual } from 'lodash';
 import { useDebouncedCallback } from 'use-debounce';
@@ -42,6 +43,7 @@ import {
 import { compareId } from 'mastodon/compare_id';
 import { NotSignedInIndicator } from 'mastodon/components/not_signed_in_indicator';
 import { useIdentity } from 'mastodon/identity_context';
+import type { NotificationGroup as NotificationGroupModel } from 'mastodon/models/notification_group';
 import type { NotificationGap } from 'mastodon/reducers/notification_groups';
 import {
   selectUnreadNotificationGroupsCount,
@@ -76,6 +78,16 @@ const messages = defineMessages({
     defaultMessage: 'Mark all as read',
   },
 });
+
+const getNotificationElement = weakMapMemoize(
+  (group: NotificationGroupModel, unread: boolean) => (
+    <NotificationGroup
+      key={group.group_key}
+      notificationGroupId={group.group_key}
+      unread={unread}
+    />
+  ),
+);
 
 const UnreadBar: React.FC<{
   unreadCount: number;
@@ -255,15 +267,12 @@ export const Notifications: React.FC<{
           onClick={handleLoadGap}
         />
       ) : (
-        <NotificationGroup
-          key={item.group_key}
-          notificationGroupId={item.group_key}
-          unread={
-            lastReadId !== '0' &&
+        getNotificationElement(
+          item,
+          lastReadId !== '0' &&
             !!item.page_max_id &&
-            compareId(item.page_max_id, lastReadId) > 0
-          }
-        />
+            compareId(item.page_max_id, lastReadId) > 0,
+        )
       ),
     );
   }, [notifications, isLoading, hasMore, lastReadId, handleLoadGap]);
@@ -288,6 +297,7 @@ export const Notifications: React.FC<{
   const scrollContainer = signedIn ? (
     <ScrollableList
       scrollKey={`notifications-${columnId}`}
+      keyedChildren
       trackScroll={!pinned}
       isLoading={isLoading}
       showLoading={isLoading && notifications.length === 0}
