@@ -114,18 +114,23 @@ export function useStatusInteractionFactory(
   );
 }
 
-export function useStatusHandlers({
-  status,
-  contextType,
-  onOpen,
-}: {
+interface StatusHandlerOptions {
   status?: ExpandedStatusShape | AccountStatusShape | null;
   contextType?: StatusContextType;
   onOpen?: () => void;
-}) {
-  const { filters, filterAction } = useAppSelector((state) =>
-    selectStatusFilters(state, status?.id, contextType),
+}
+
+export function useStatusHandlers(options: StatusHandlerOptions) {
+  const filterResult = useAppSelector((state) =>
+    selectStatusFilters(state, options.status?.id, options.contextType),
   );
+  return useStatusHandlersWithFilters(options, filterResult);
+}
+
+export function useStatusHandlersWithFilters(
+  { status, contextType, onOpen }: StatusHandlerOptions,
+  { filters, filterAction }: ReturnType<typeof selectStatusFilters>,
+) {
   const [showDespiteFilter, { onToggle: onFilterToggle }] = useToggle(false);
 
   const dispatch = useAppDispatch();

@@ -7,7 +7,9 @@ import { weakMapMemoize } from '@reduxjs/toolkit';
 import type { Merge } from 'type-fest';
 
 import { showStatsInFeed } from '@/mastodon/initial_state';
+import { selectStatusFilters } from '@/mastodon/selectors/filters';
 import { selectStatusLoadingState } from '@/mastodon/selectors/statuses';
+import type { RootState } from '@/mastodon/store';
 import { createAppSelector, useAppSelector } from '@/mastodon/store';
 import { parseHtmlFragment } from '@/mastodon/utils/html';
 
@@ -23,7 +25,7 @@ import { computeHashtagBarForStatus } from './hashtag_utils';
 import { StatusHeader } from './header';
 import {
   StatusContext,
-  useStatusHandlers,
+  useStatusHandlersWithFilters,
   useTextForScreenReader,
 } from './hooks';
 import type { StatusHandlers } from './hooks';
@@ -66,6 +68,29 @@ const selectStatusReblog = createAppSelector(
     };
   },
 );
+
+const getStatusView = weakMapMemoize(
+  (
+    post: ReturnType<typeof selectStatusReblog>,
+    filterResult: ReturnType<typeof selectStatusFilters>,
+    isNextReplyingToMe: boolean,
+  ) => ({ ...post, filterResult, isNextReplyingToMe }),
+);
+
+function selectStatusView(
+  state: RootState,
+  id: string | null | undefined,
+  contextType?: StatusContextType,
+  nextId?: string,
+) {
+  const post = selectStatusReblog(state, id, contextType);
+  const filterResult = selectStatusFilters(state, post.status?.id, contextType);
+  const isNextReplyingToMe =
+    !!nextId &&
+    !!post.status &&
+    state.statuses.getIn([nextId, 'in_reply_to_id']) === post.status.id;
+  return getStatusView(post, filterResult, isNextReplyingToMe);
+}
 
 // These elements can be handled differently by document and fragment parsing.
 const contextSensitiveHtml =
@@ -121,10 +146,10 @@ export const Status = memo(function Status({
   nextId,
 }: StatusProps) {
   // Select data from store
-  const { status, parent } = useAppSelector((state) =>
-    selectStatusReblog(state, id, contextType),
+  const { status, parent, filterResult, isNextReplyingToMe } = useAppSelector(
+    (state) =>
+      selectStatusView(state, id, contextType, hidden ? undefined : nextId),
   );
-  const statusId = status?.id;
 
   // Display
   const originalHtml = status?.translation?.contentHtml ?? status?.contentHtml;
@@ -159,15 +184,11 @@ export const Status = memo(function Status({
   });
   const contentWrapperId = useId();
 
-  const isNextReplyingToMe = useAppSelector(
-    (state) =>
-      !hidden &&
-      !!nextId &&
-      state.statuses.getIn([nextId, 'in_reply_to_id']) === statusId,
-  );
-
   // Handlers
-  const statusHandlers = useStatusHandlers({ status, contextType, onOpen });
+  const statusHandlers = useStatusHandlersWithFilters(
+    { status, contextType, onOpen },
+    filterResult,
+  );
   const {
     filters,
     isFiltered,
