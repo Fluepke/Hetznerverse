@@ -126,8 +126,6 @@ export async function loadIntlPolyfills() {
   // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- we want to match empty strings
   const locale = document.querySelector('html')?.lang || 'en';
 
-  // order is important here
-
   // Supported in IE11 and most other browsers, not useful
   // await loadGetCanonicalLocalesPolyfill()
 
@@ -140,11 +138,11 @@ export async function loadIntlPolyfills() {
   // Supported in IE11 and most other browsers, not useful
   // await loadIntlDateTimeFormatPolyfill(locale)
 
-  // Supported from Safari 16.4+
-  await loadIntlDurationFormatPolyfills();
-
-  // Supported from Safari 13+, may still be useful
-  await loadIntlPluralRulesPolyfills(locale);
+  // Both polyfills finish before the application creates any formatters.
+  await Promise.all([
+    loadIntlDurationFormatPolyfills(),
+    loadIntlPluralRulesPolyfills(locale),
+  ]);
 
   // This is not used yet in the codebase yet
   // Supported from Safari 14+

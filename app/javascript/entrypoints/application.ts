@@ -15,8 +15,7 @@ if (
   prefetchHomeTimeline();
 }
 
-loadPolyfills()
-  .then(loadLocale)
+Promise.all([loadPolyfills(), loadLocale()])
   .then(main)
   .catch((e: unknown) => {
     console.error(e);

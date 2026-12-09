@@ -724,8 +724,7 @@ function main() {
   });
 }
 
-loadPolyfills()
-  .then(loadLocale)
+Promise.all([loadPolyfills(), loadLocale()])
   .then(main)
   .then(loadKeyboardExtensions)
   .catch((error: unknown) => {

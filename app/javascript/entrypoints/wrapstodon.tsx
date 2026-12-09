@@ -62,8 +62,7 @@ function loaded() {
   );
 }
 
-loadPolyfills()
-  .then(loadLocale)
+Promise.all([loadPolyfills(), loadLocale()])
   .then(() => ready(loaded))
   .catch((err: unknown) => {
     console.error(err);
