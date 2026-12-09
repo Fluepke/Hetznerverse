@@ -34,6 +34,7 @@ const mapStateToProps = (state, { scrollKey }) => {
 class ScrollableList extends PureComponent {
 
   static propTypes = {
+    keyedChildren: PropTypes.bool,
     scrollKey: PropTypes.string.isRequired,
     locationKey: PropTypes.string,
     onLoadMore: PropTypes.func,
@@ -295,18 +296,25 @@ class ScrollableList extends PureComponent {
     };
   });
 
-  getArticles = lruMemoize((children, saveHeightKey, cachedMediaWidth, canPage) => {
+  getArticles = lruMemoize((children, saveHeightKey, cachedMediaWidth, canPage, keyedChildren) => {
     // A paginated feed does not know its total until the last page arrives.
+    if (keyedChildren && children) {
+      const setSize = canPage ? -1 : children.size;
+      const getArticle = this.getArticleElement(saveHeightKey, cachedMediaWidth, setSize);
+      // StatusList supplies a flat list of keyed elements. Keep the cached wrappers.
+      return Array.from(children, getArticle);
+    }
+
     const setSize = canPage ? -1 : Children.count(children);
     return Children.map(children, this.getArticleElement(saveHeightKey, cachedMediaWidth, setSize));
   });
 
   render () {
-    const { children, scrollKey, locationKey, className, trackScroll, showLoading, isLoading, hasMore, numPending, prepend, alwaysPrepend, append, footer, emptyMessage, onLoadMore, noSnippet } = this.props;
+    const { children, keyedChildren, scrollKey, locationKey, className, trackScroll, showLoading, isLoading, hasMore, numPending, prepend, alwaysPrepend, append, footer, emptyMessage, onLoadMore, noSnippet } = this.props;
     const { fullscreen, cachedMediaWidth } = this.state;
     const canPage = !!(hasMore && onLoadMore);
     const saveHeightKey = trackScroll ? `${locationKey}:${scrollKey}` : null;
-    const articles = showLoading ? null : this.getArticles(children, saveHeightKey, cachedMediaWidth, canPage);
+    const articles = showLoading ? null : this.getArticles(children, saveHeightKey, cachedMediaWidth, canPage, keyedChildren);
 
     const loadMore     = canPage ? <LoadMore visible={!isLoading} onClick={this.handleLoadMore} /> : null;
     const loadPending  = (numPending > 0) ? <LoadPending count={numPending} onClick={this.handleLoadPending} /> : null;
