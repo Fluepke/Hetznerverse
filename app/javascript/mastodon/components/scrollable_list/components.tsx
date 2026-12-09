@@ -78,8 +78,8 @@ export const Article = forwardRef<
   ComponentPropsWithoutRef<'article'> & {
     focusable?: boolean;
     'data-id'?: string;
-    'aria-posinset': number;
-    'aria-setsize': number;
+    'aria-posinset'?: number;
+    'aria-setsize'?: number;
   }
 >(({ focusable, className, children, ...otherProps }, ref) => {
   return (

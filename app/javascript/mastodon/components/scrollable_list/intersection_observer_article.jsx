@@ -7,8 +7,6 @@ import getRectFromEntry from '../../features/ui/util/get_rect_from_entry';
 import scheduleIdleTask from '../../features/ui/util/schedule_idle_task';
 import { Article } from './components';
 
-const articleProps = ['id', 'index', 'setSize'];
-// Position changes update the article's ARIA metadata without changing its contents.
 const getArticleContents = weakMapMemoize((children, hidden) => children && cloneElement(children, { hidden }));
 
 export default class IntersectionObserverArticle extends Component {
@@ -16,8 +14,6 @@ export default class IntersectionObserverArticle extends Component {
   static propTypes = {
     intersectionObserverWrapper: PropTypes.object.isRequired,
     id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
-    index: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
-    setSize: PropTypes.number,
     saveHeightKey: PropTypes.string,
     cachedHeight: PropTypes.number,
     onHeightChange: PropTypes.func,
@@ -32,7 +28,7 @@ export default class IntersectionObserverArticle extends Component {
   shouldComponentUpdate (nextProps, nextState) {
     const isUnrendered = !this.state.isIntersecting && (this.state.isHidden || !!this.props.cachedHeight);
     const willBeUnrendered = !nextState.isIntersecting && (nextState.isHidden || !!nextProps.cachedHeight);
-    if (isUnrendered !== willBeUnrendered || articleProps.some(prop => nextProps[prop] !== this.props[prop])) {
+    if (isUnrendered !== willBeUnrendered || nextProps.id !== this.props.id) {
       return true;
     }
 
@@ -131,15 +127,13 @@ export default class IntersectionObserverArticle extends Component {
   }
 
   render () {
-    const { children, id, index, setSize } = this.props;
+    const { children, id } = this.props;
     const height = this.getPlaceholderHeight();
 
     if (height) {
       return (
         <Article
           ref={this.handleRef}
-          aria-posinset={index + 1}
-          aria-setsize={setSize}
           style={{ height, opacity: 0, overflow: 'hidden', overflowAnchor: 'none' }}
           data-id={id}
         >
@@ -149,7 +143,7 @@ export default class IntersectionObserverArticle extends Component {
     }
 
     return (
-      <Article ref={this.handleRef} aria-posinset={index + 1} aria-setsize={setSize} data-id={id}>
+      <Article ref={this.handleRef} data-id={id}>
         {getArticleContents(children, false)}
       </Article>
     );

@@ -105,6 +105,7 @@ class ScrollableList extends PureComponent {
   };
 
   componentDidMount () {
+    this.updateArticlePositions();
     this.attachScrollListener();
     this.attachIntersectionObserver();
 
@@ -208,6 +209,13 @@ class ScrollableList extends PureComponent {
   }
 
   componentDidUpdate (prevProps, prevState, snapshot) {
+    if (this.listNode !== this.positionedList ||
+        this.props.children !== prevProps.children ||
+        this.props.hasMore !== prevProps.hasMore ||
+        Boolean(this.props.onLoadMore) !== Boolean(prevProps.onLoadMore)) {
+      this.updateArticlePositions();
+    }
+
     // Measure the change above the posts. Loading pending items can also
     // remove old posts at the bottom, changing the total height independently.
     if (this.listNode && snapshot?.article.parentElement === this.listNode) {
@@ -315,6 +323,31 @@ class ScrollableList extends PureComponent {
     this.listNode = node;
   };
 
+  updateArticlePositions () {
+    this.positionedList = this.listNode;
+    if (!this.listNode) return;
+
+    const { children, hasMore, keyedChildren, onLoadMore } = this.props;
+    // A paginated feed does not know its total until the last page arrives.
+    let size = '-1';
+    if (!hasMore || !onLoadMore) {
+      size = String(keyedChildren && children ? children.size : Children.count(children));
+    }
+    const sizeChanged = size !== this.articleSetSize;
+    this.articleSetSize = size;
+
+    // Keep the ARIA metadata in DOM order without rendering each article again.
+    let position = 0;
+    for (const article of this.listNode.children) {
+      if (!this.intersectionObserverWrapper.isObserved(article)) continue;
+
+      const value = String(++position);
+      const previous = article.getAttribute('aria-posinset');
+      if (previous !== value) article.setAttribute('aria-posinset', value);
+      if (sizeChanged || previous === null) article.setAttribute('aria-setsize', size);
+    }
+  }
+
   handleLoadMore = e => {
     e.preventDefault();
     this.props.onLoadMore();
@@ -342,19 +375,17 @@ class ScrollableList extends PureComponent {
     };
   });
 
-  getArticleElement = lruMemoize((saveHeightKey, cachedMediaWidth, setSize) => {
+  getArticleElement = lruMemoize((saveHeightKey, cachedMediaWidth) => {
     const cloneChild = this.getArticleChild(cachedMediaWidth);
-    // Keep article props stable when paging appends more children.
+    // Keep article props stable when other posts are inserted or removed.
     const articles = new WeakMap();
-    return (child, index) => {
+    return (child) => {
       let article = articles.get(child);
-      if (article?.props.index !== index) {
+      if (!article) {
         article = (
           <IntersectionObserverArticleContainer
             key={child.key}
             id={child.key}
-            index={index}
-            setSize={setSize}
             intersectionObserverWrapper={this.intersectionObserverWrapper}
             saveHeightKey={saveHeightKey}
           >
@@ -367,17 +398,14 @@ class ScrollableList extends PureComponent {
     };
   });
 
-  getArticles = lruMemoize((children, saveHeightKey, cachedMediaWidth, canPage, keyedChildren) => {
-    // A paginated feed does not know its total until the last page arrives.
+  getArticles = lruMemoize((children, saveHeightKey, cachedMediaWidth, keyedChildren) => {
+    const getArticle = this.getArticleElement(saveHeightKey, cachedMediaWidth);
     if (keyedChildren && children) {
-      const setSize = canPage ? -1 : children.size;
-      const getArticle = this.getArticleElement(saveHeightKey, cachedMediaWidth, setSize);
       // StatusList supplies a flat list of keyed elements. Keep the cached wrappers.
       return Array.from(children, getArticle);
     }
 
-    const setSize = canPage ? -1 : Children.count(children);
-    return Children.map(children, this.getArticleElement(saveHeightKey, cachedMediaWidth, setSize));
+    return Children.map(children, getArticle);
   });
 
   render () {
@@ -385,7 +413,7 @@ class ScrollableList extends PureComponent {
     const { fullscreen, cachedMediaWidth } = this.state;
     const canPage = !!(hasMore && onLoadMore);
     const saveHeightKey = trackScroll ? `${locationKey}:${scrollKey}` : null;
-    const articles = showLoading ? null : this.getArticles(children, saveHeightKey, cachedMediaWidth, canPage, keyedChildren);
+    const articles = showLoading ? null : this.getArticles(children, saveHeightKey, cachedMediaWidth, keyedChildren);
 
     const loadMore     = canPage ? <LoadMore visible={!isLoading} onClick={this.handleLoadMore} /> : null;
     const loadPending  = (numPending > 0) ? <LoadPending count={numPending} onClick={this.handleLoadPending} /> : null;

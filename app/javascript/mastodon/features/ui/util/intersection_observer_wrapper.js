@@ -43,6 +43,10 @@ class IntersectionObserverWrapper {
     this.resizeObserver?.observe(node, { box: 'border-box' });
   }
 
+  isObserved (node) {
+    return this.callbacks.has(node);
+  }
+
   unobserve (node) {
     this.callbacks.delete(node);
     this.observer?.unobserve(node);
