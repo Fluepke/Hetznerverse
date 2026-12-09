@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
@@ -306,28 +306,34 @@ export const StatusPage: React.FC = () => {
   );
 };
 
-const StatusRelativeList: React.FC<{
+const StatusRelativeList = memo(function StatusRelativeList({
+  statusIds,
+  rootId,
+  highlightIds,
+}: {
   statusIds: string[];
   rootId: string;
-  highlightIds?: string[];
-}> = ({ statusIds, rootId, highlightIds }) => {
-  return (
-    statusIds
-      // Omits the current post ID, but it still is in statusIds so nextId can link correctly.
-      .filter((statusId) => statusId !== rootId)
-      .map((statusId, index) => (
-        <Status
-          key={statusId}
-          id={statusId}
-          rootId={rootId}
-          contextType='thread'
-          previousId={statusIds[index - 1]}
-          nextId={statusIds[index + 1]}
-          shouldHighlightOnMount={highlightIds?.includes(statusId)}
-        />
-      ))
-  );
-};
+  highlightIds?: ReadonlySet<string>;
+}) {
+  const replies: React.ReactNode[] = [];
+  statusIds.forEach((statusId, index) => {
+    // Keep the root in the input so the last ancestor still links to it.
+    if (statusId === rootId) return;
+    replies.push(
+      <Status
+        key={statusId}
+        id={statusId}
+        rootId={rootId}
+        contextType='thread'
+        nextId={statusIds[index + 1]}
+        shouldHighlightOnMount={highlightIds?.has(statusId)}
+      />,
+    );
+  });
+  return replies;
+});
+
+const noNewReplies: ReadonlySet<string> = new Set();
 
 /**
  * Hook to determine new replies.
@@ -341,7 +347,7 @@ function useNewReplies({
 }) {
   const [prevStatusId, setPrevStatusId] = useState(statusId);
   const [prevDescendantIds, setPrevDescendantIds] = useState(descendantIds);
-  const [newReplyIds, setNewReplyIds] = useState<string[]>([]);
+  const [newReplyIds, setNewReplyIds] = useState(noNewReplies);
 
   // If the status or descendants change, detect new replies.
   if (prevStatusId !== statusId || prevDescendantIds !== descendantIds) {
@@ -350,16 +356,17 @@ function useNewReplies({
 
     // If it's the same status and we have descendants, recalculate new ones.
     if (prevStatusId === statusId && prevDescendantIds.length > 0) {
-      const addedIds = descendantIds.filter(
-        (id) => !prevDescendantIds.includes(id),
+      const previousIds = new Set(prevDescendantIds);
+      const addedIds = new Set(
+        descendantIds.filter((id) => !previousIds.has(id)),
       );
 
-      if (addedIds.length > 0) {
+      if (addedIds.size > 0) {
         setNewReplyIds(addedIds);
       }
     } else {
       // ...otherwise reset.
-      setNewReplyIds([]);
+      setNewReplyIds(noNewReplies);
     }
   }
 
