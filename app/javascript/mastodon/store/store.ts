@@ -5,7 +5,7 @@ import {
   HIDE as LOADING_BAR_HIDE,
 } from 'react-redux-loading-bar';
 
-import { HEIGHT_CACHE_SET } from '../actions/height_cache';
+import { HEIGHT_CACHE_SET, HEIGHT_CACHE_SET_MANY } from '../actions/height_cache';
 import { changeSetting } from '../actions/settings';
 import { rootReducer } from '../reducers';
 import { isDevelopment } from '../utils/environment';
@@ -37,7 +37,12 @@ export const store = configureStore({
         actionCreators: {
           changeSetting,
         },
-        actionsDenylist: [HEIGHT_CACHE_SET, LOADING_BAR_SHOW, LOADING_BAR_HIDE],
+        actionsDenylist: [
+          HEIGHT_CACHE_SET,
+          HEIGHT_CACHE_SET_MANY,
+          LOADING_BAR_SHOW,
+          LOADING_BAR_HIDE,
+        ],
       }
     : undefined,
   reducer: rootReducer,
