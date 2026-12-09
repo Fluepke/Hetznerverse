@@ -11,7 +11,7 @@ import { showStatsInFeed } from '@/mastodon/initial_state';
 import { selectStatusFilters } from '@/mastodon/selectors/filters';
 import { selectStatusLoadingState } from '@/mastodon/selectors/statuses';
 import type { RootState } from '@/mastodon/store';
-import { createAppSelector, useAppSelector } from '@/mastodon/store';
+import { useAppSelector } from '@/mastodon/store';
 import { parseHtmlFragment } from '@/mastodon/utils/html';
 
 import type { HotkeyHandlerFunction } from '../hotkeys';
@@ -51,9 +51,8 @@ type StatusProps = Merge<
   }
 >;
 
-const selectStatusReblog = createAppSelector(
-  [selectStatusLoadingState],
-  ({ status, state }) => {
+const getStatusReblog = weakMapMemoize(
+  ({ status, state }: ReturnType<typeof selectStatusLoadingState>) => {
     if (!status) {
       return { state };
     }
@@ -72,7 +71,7 @@ const selectStatusReblog = createAppSelector(
 
 const getStatusView = weakMapMemoize(
   (
-    post: ReturnType<typeof selectStatusReblog>,
+    post: ReturnType<typeof getStatusReblog>,
     filterResult: ReturnType<typeof selectStatusFilters>,
     isNextReplyingToMe: boolean,
   ) => ({ ...post, filterResult, isNextReplyingToMe }),
@@ -84,7 +83,9 @@ function selectStatusView(
   contextType?: StatusContextType,
   nextId?: string,
 ) {
-  const post = selectStatusReblog(state, id, contextType);
+  const post = getStatusReblog(
+    selectStatusLoadingState(state, id, contextType),
+  );
   const filterResult = selectStatusFilters(state, post.status?.id, contextType);
   const isNextReplyingToMe =
     !!nextId &&

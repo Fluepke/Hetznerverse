@@ -2,6 +2,7 @@ import { weakMapMemoize } from '@reduxjs/toolkit';
 import type { OrderedSet as ImmutableOrderedSet } from 'immutable';
 
 import type { StatusInteractionIntent } from '@/mastodon/actions/interactions_typed';
+import type { StatusContextType } from '@/mastodon/components/status/types';
 import type { AccountShapeFull } from '@/mastodon/models/account';
 import type {
   AccountStatusShape,
@@ -92,13 +93,11 @@ export const selectExpandedStatus = (
   statusId?: string | null,
 ) => getExpandedStatus(state.statuses, state.accounts, statusId);
 
-export const selectStatusLoadingState = createAppSelector(
-  [
-    (state, statusId?: string | null) =>
-      selectExpandedStatus(state, statusId ?? undefined),
-    selectStatusFilters,
-  ],
-  (status, { filterAction }) => {
+const getStatusLoadingState = weakMapMemoize(
+  (
+    status: ExpandedStatusShape | null,
+    filterAction: ReturnType<typeof selectStatusFilters>['filterAction'],
+  ) => {
     if (!status) {
       return { state: 'not-found', status: null } as const;
     }
@@ -120,6 +119,17 @@ export const selectStatusLoadingState = createAppSelector(
     return { state: 'loaded', status } as const;
   },
 );
+
+export function selectStatusLoadingState(
+  state: RootState,
+  statusId?: string | null,
+  contextType?: StatusContextType,
+) {
+  return getStatusLoadingState(
+    selectExpandedStatus(state, statusId ?? undefined),
+    selectStatusFilters(state, statusId, contextType).filterAction,
+  );
+}
 
 export const selectStatusConditions = createAppSelector(
   [
