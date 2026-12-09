@@ -9,7 +9,6 @@ import type {
   LocationState,
   MastodonLocation,
 } from 'mastodon/components/router';
-import { usePrevious } from 'mastodon/hooks/usePrevious';
 
 import { defaultShouldUpdateScroll } from './default_should_update_scroll';
 import type { ShouldUpdateScrollFn } from './default_should_update_scroll';
@@ -62,10 +61,7 @@ export const ScrollContext: React.FC<ScrollContextProps> = ({
    * `getCurrentLocation` can access it without having to recreate the
    * whole ScrollBehavior object
    */
-  const currentLocationRef = useRef(location);
-  useEffect(() => {
-    currentLocationRef.current = location;
-  }, [location]);
+  const currentLocationRef = useRef<MastodonLocation | null>(null);
 
   /**
    * Initialise ScrollBehavior object once – using state rather
@@ -78,7 +74,7 @@ export const ScrollContext: React.FC<ScrollContextProps> = ({
         addNavigationListener: history.listen.bind(history),
         stateStorage,
         getCurrentLocation: () =>
-          currentLocationRef.current as unknown as LocationBase,
+          (currentLocationRef.current ?? location) as unknown as LocationBase,
         shouldUpdateScroll: (
           prevLocationContext: MastodonLocation | null,
           locationContext: MastodonLocation,
@@ -112,10 +108,11 @@ export const ScrollContext: React.FC<ScrollContextProps> = ({
   /**
    * Handle scroll update when location changes
    */
-  const prevLocation = usePrevious(location) ?? null;
   useEffect(() => {
+    const prevLocation = currentLocationRef.current;
+    currentLocationRef.current = location;
     scrollBehavior.updateScroll(prevLocation, location);
-  }, [location, prevLocation, scrollBehavior]);
+  }, [location, scrollBehavior]);
 
   useEffect(() => {
     const flushWhenHidden = () => {

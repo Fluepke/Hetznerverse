@@ -475,7 +475,7 @@ class ScrollableList extends PureComponent {
   });
 
   render () {
-    const { children, keyedChildren, scrollKey, locationKey, className, trackScroll, showLoading, isLoading, hasMore, numPending, prepend, alwaysPrepend, append, footer, emptyMessage, onLoadMore, noSnippet } = this.props;
+    const { children, keyedChildren, scrollKey, locationKey, className, trackScroll, bindToDocument, showLoading, isLoading, hasMore, numPending, prepend, alwaysPrepend, append, footer, emptyMessage, onLoadMore, noSnippet } = this.props;
     const { fullscreen, cachedMediaWidth } = this.state;
     const canPage = !!(hasMore && onLoadMore);
     const saveHeightKey = trackScroll ? `${locationKey}:${scrollKey}` : null;
@@ -527,7 +527,8 @@ class ScrollableList extends PureComponent {
       );
     }
 
-    if (trackScroll) {
+    // ScrollContext already restores the document's own scroll position.
+    if (trackScroll && !bindToDocument) {
       return (
         <ScrollContainer scrollKey={scrollKey} childRef={this.setRef}>
           {scrollableArea}
