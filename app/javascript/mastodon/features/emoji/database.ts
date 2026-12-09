@@ -194,12 +194,23 @@ export async function searchCustomEmojisByShortcodes(shortcodes: string[]) {
     return [];
   }
   const db = await loadDB();
-  const sortedCodes = shortcodes.toSorted();
+  const requested = new Set(shortcodes);
+  const sortedCodes = [...requested].sort();
+  // Keep the number of individual requests small when reading sparse matches.
+  if (sortedCodes.length <= 16) {
+    const transaction = db.transaction('custom');
+    const [results] = await Promise.all([
+      Promise.all(sortedCodes.map((code) => transaction.store.get(code))),
+      transaction.done,
+    ]);
+    return results.filter((emoji) => emoji !== undefined);
+  }
+
   const results = await db.getAll(
     'custom',
     IDBKeyRange.bound(sortedCodes.at(0), sortedCodes.at(-1)),
   );
-  return results.filter((emoji) => shortcodes.includes(emoji.shortcode));
+  return results.filter((emoji) => requested.has(emoji.shortcode));
 }
 
 export async function loadCustomEmojiKeys(

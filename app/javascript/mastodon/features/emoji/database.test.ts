@@ -13,6 +13,7 @@ import {
   loadLegacyShortcodesByShortcode,
   loadCacheValue,
   countCustomEmojiShortcodes,
+  searchCustomEmojisByShortcodes,
 } from './database';
 import { importEmojiData } from './loader';
 
@@ -128,6 +129,32 @@ describe('emoji database', () => {
       );
     });
   });
+
+  test.each([0, 20])(
+    'returns ordered, unique custom emoji matches with %i extra shortcodes',
+    async (extraCount) => {
+      const shortcodes = [
+        'first',
+        ...Array.from(
+          { length: extraCount },
+          (_, index) => `match_${index}`,
+        ).sort(),
+        'z_last',
+      ];
+      await putCustomEmojiData({
+        emojis: [...shortcodes, 'unrelated'].map((shortcode) =>
+          customEmojiFactory({ shortcode }),
+        ),
+      });
+
+      const results = await searchCustomEmojisByShortcodes([
+        ...shortcodes.toReversed(),
+        'missing',
+        'first',
+      ]);
+      expect(results.map(({ shortcode }) => shortcode)).toEqual(shortcodes);
+    },
+  );
 
   test('counts only distinct custom emoji keys that exist', async () => {
     await putCustomEmojiData({
