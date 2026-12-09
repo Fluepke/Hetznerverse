@@ -433,7 +433,16 @@ const domParser = new DOMParser();
 const screenReaderContentCache = new Map<string, string>();
 const screenReaderContentCacheLimit = 512;
 
-function getScreenReaderContent(html: string, fragment?: DocumentFragment) {
+function getScreenReaderContent(
+  html: string,
+  fragment?: DocumentFragment,
+  plainParagraph?: string,
+) {
+  if (plainParagraph !== undefined) {
+    const text = plainParagraph.trim();
+    return text ? ` ${text}` : '';
+  }
+
   const cached = screenReaderContentCache.get(html);
   if (cached !== undefined) return cached;
 
@@ -458,11 +467,13 @@ function getScreenReaderContent(html: string, fragment?: DocumentFragment) {
 export function useTextForScreenReader({
   status,
   htmlFragment,
+  plainParagraph,
   reblogAcct,
   isQuote = false,
 }: {
   status?: AccountStatusShape | ExpandedStatusShape | null;
   htmlFragment?: DocumentFragment;
+  plainParagraph?: string;
   reblogAcct?: string;
   isQuote?: boolean;
 }) {
@@ -477,7 +488,7 @@ export function useTextForScreenReader({
     const contentHtml = status.translation?.contentHtml ?? status.contentHtml;
     const contentText = status.hidden
       ? spoilerText
-      : getScreenReaderContent(contentHtml, htmlFragment);
+      : getScreenReaderContent(contentHtml, htmlFragment, plainParagraph);
 
     const values = [
       isQuote ? intl.formatMessage(screenReaderMessages.quote_noun) : undefined,
@@ -501,7 +512,7 @@ export function useTextForScreenReader({
     ].filter((val) => !!val);
 
     return values.join(', ');
-  }, [htmlFragment, intl, isQuote, reblogAcct, status]);
+  }, [htmlFragment, intl, isQuote, plainParagraph, reblogAcct, status]);
 }
 
 export function useHandlersForStatus(

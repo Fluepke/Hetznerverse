@@ -81,6 +81,7 @@ export const StatusContent: React.FC<
     status: Omit<StatusShape | ExpandedStatusShape, 'reblog'>;
     statusContent?: string;
     htmlFragment?: DocumentFragment;
+    plainParagraph?: string;
     onTranslate?: () => void;
     onReadMore?: () => void;
     collapsible?: boolean;
@@ -89,6 +90,7 @@ export const StatusContent: React.FC<
   status,
   statusContent,
   htmlFragment,
+  plainParagraph,
   onTranslate,
   onReadMore,
   collapsible,
@@ -120,7 +122,12 @@ export const StatusContent: React.FC<
   );
 
   const htmlHandlers = useHandlersForStatus(status);
-  const plainBody = htmlFragment ? getPlainPostBody(htmlFragment) : undefined;
+  const plainBody =
+    plainParagraph !== undefined ? (
+      <p>{plainParagraph}</p>
+    ) : htmlFragment ? (
+      getPlainPostBody(htmlFragment)
+    ) : undefined;
 
   const isCollapsed = canCollapse && overflowing;
 

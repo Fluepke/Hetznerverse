@@ -6,6 +6,7 @@ import { weakMapMemoize } from '@reduxjs/toolkit';
 
 import type { Merge } from 'type-fest';
 
+import { tokenizeText } from '@/mastodon/features/emoji/render';
 import { showStatsInFeed } from '@/mastodon/initial_state';
 import { selectStatusFilters } from '@/mastodon/selectors/filters';
 import { selectStatusLoadingState } from '@/mastodon/selectors/statuses';
@@ -101,6 +102,17 @@ const contextSensitiveHtml =
 const statusHtmlFragments = new Map<string, DocumentFragment>();
 const statusHtmlFragmentLimit = 128;
 
+function getPlainParagraph(html: string) {
+  if (!html.startsWith('<p>') || !html.endsWith('</p>')) return;
+
+  const text = html.slice(3, -4);
+  // Leave entities, markup, and browser HTML normalization to the parser.
+  if (!text || /[<&\r]/.test(text) || text.includes('\0')) return;
+  if (tokenizeText(text).some((token) => typeof token !== 'string')) return;
+
+  return text;
+}
+
 function getStatusHtmlFragment(html: string) {
   const cached = statusHtmlFragments.get(html);
   if (cached) return cached;
@@ -158,18 +170,23 @@ export const Status = memo(function Status({
       ? getHashtagBarForStatus(status)
       : undefined;
   const statusContent = hashtagBar?.statusContent ?? originalHtml;
-  const originalFragment = useMemo(
-    () =>
-      !hidden &&
-      !status?.hidden &&
-      originalHtml &&
-      !contextSensitiveHtml.test(originalHtml)
-        ? statusContent === originalHtml
+  const { originalFragment, plainParagraph } = useMemo(() => {
+    if (hidden || status?.hidden || !originalHtml) return {};
+
+    if (statusContent === originalHtml) {
+      const plainParagraph = getPlainParagraph(originalHtml);
+      if (plainParagraph !== undefined) return { plainParagraph };
+    }
+
+    if (contextSensitiveHtml.test(originalHtml)) return {};
+
+    return {
+      originalFragment:
+        statusContent === originalHtml
           ? getStatusHtmlFragment(originalHtml)
-          : statusHtmlFragments.get(originalHtml)
-        : undefined,
-    [hidden, originalHtml, status?.hidden, statusContent],
-  );
+          : statusHtmlFragments.get(originalHtml),
+    };
+  }, [hidden, originalHtml, status?.hidden, statusContent]);
   const htmlFragment =
     statusContent === originalHtml
       ? originalFragment
@@ -179,6 +196,7 @@ export const Status = memo(function Status({
   const screenReaderText = useTextForScreenReader({
     status: hidden ? undefined : status,
     htmlFragment: originalFragment,
+    plainParagraph,
     reblogAcct: parent?.account.acct,
     isQuote: isQuotedPost,
   });
@@ -321,6 +339,7 @@ export const Status = memo(function Status({
               status={status}
               statusContent={statusContent}
               htmlFragment={htmlFragment}
+              plainParagraph={plainParagraph}
               onReadMore={onOpenCallback}
               onTranslate={onTranslate}
               collapsible={variant !== 'page'}
