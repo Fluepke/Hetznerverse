@@ -105,7 +105,10 @@ export default class IntersectionObserverArticle extends Component {
       this.updateVisibility(entry);
     }
 
-    this.scheduleIntersectionUpdate();
+    // A cached offscreen placeholder has no rendered content to measure.
+    if (entry.isIntersecting || !this.node.style.height) {
+      this.scheduleIntersectionUpdate();
+    }
   };
 
   hideAfterLeaving = () => {
@@ -119,10 +122,12 @@ export default class IntersectionObserverArticle extends Component {
   }
 
   scheduleIntersectionUpdate () {
-    if (!this.intersectionUpdateScheduled) {
-      this.intersectionUpdateScheduled = true;
-      scheduleIdleTask(this.updateAfterIntersection);
-    }
+    if (this.intersectionUpdateScheduled) return;
+    // A real measurement that matches the saved height needs no cache update.
+    if (this.measuredHeight > 0 && this.measuredHeight === this.props.cachedHeight) return;
+
+    this.intersectionUpdateScheduled = true;
+    scheduleIdleTask(this.updateAfterIntersection);
   }
 
   handleResize = (height) => {
