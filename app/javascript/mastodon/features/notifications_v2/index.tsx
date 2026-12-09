@@ -83,7 +83,7 @@ const getNotificationElement = weakMapMemoize(
   (group: NotificationGroupModel, unread: boolean) => (
     <NotificationGroup
       key={group.group_key}
-      notificationGroupId={group.group_key}
+      notificationGroup={group}
       unread={unread}
     />
   ),

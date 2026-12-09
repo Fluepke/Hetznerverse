@@ -4,8 +4,7 @@ import { navigateToProfile } from 'mastodon/actions/accounts';
 import { mentionComposeById } from 'mastodon/actions/compose';
 import { Hotkeys } from 'mastodon/components/hotkeys';
 import type { NotificationGroup as NotificationGroupModel } from 'mastodon/models/notification_group';
-import { selectNotificationGroup } from 'mastodon/selectors/notifications';
-import { useAppSelector, useAppDispatch } from 'mastodon/store';
+import { useAppDispatch } from 'mastodon/store';
 
 import { NotificationAdminReport } from './notification_admin_report';
 import { NotificationAdminSignUp } from './notification_admin_sign_up';
@@ -25,16 +24,12 @@ import { NotificationStatus } from './notification_status';
 import { NotificationUpdate } from './notification_update';
 
 export const NotificationGroup: React.FC<{
-  notificationGroupId: NotificationGroupModel['group_key'];
+  notificationGroup: NotificationGroupModel;
   unread: boolean;
-}> = ({ notificationGroupId, unread }) => {
-  const notificationGroup = useAppSelector((state) =>
-    selectNotificationGroup(state, notificationGroupId),
-  );
-
+}> = ({ notificationGroup, unread }) => {
   const dispatch = useAppDispatch();
 
-  const accountId = notificationGroup?.sampleAccountIds[0];
+  const accountId = notificationGroup.sampleAccountIds[0];
 
   const handlers = useMemo(
     () => ({
@@ -48,8 +43,6 @@ export const NotificationGroup: React.FC<{
     }),
     [dispatch, accountId],
   );
-
-  if (!notificationGroup) return null;
 
   let content;
 
