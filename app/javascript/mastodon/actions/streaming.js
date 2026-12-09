@@ -1,6 +1,5 @@
 // @ts-check
 
-import { usePendingItems } from '../initial_state';
 import { getLocale } from '../locales';
 import { connectStream } from '../stream';
 import { trackScrollbarDrag } from '../utils/scrollbar_drag';
@@ -170,7 +169,7 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
   });
 
   return (dispatch, getState) => {
-    const scrollbar = timelineId === 'home' && !usePendingItems ? trackScrollbarDrag() : undefined;
+    const scrollbar = timelineId === 'home' ? trackScrollbarDrag() : undefined;
     try {
       const disconnect = connect(scrollbar)(dispatch, getState);
       return () => {
