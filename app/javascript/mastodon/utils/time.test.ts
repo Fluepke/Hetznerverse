@@ -3,10 +3,12 @@ import { createIntl } from 'react-intl';
 import {
   DAY,
   HOUR,
+  MAX_TIMEOUT,
   MINUTE,
   SECOND,
   relativeTimeParts,
   formatTime,
+  nextTimestampUpdate,
 } from './time';
 
 describe('relativeTimeParts', () => {
@@ -43,6 +45,28 @@ describe('relativeTimeParts', () => {
     [2 * DAY, { value: 2, unit: 'day' }],
   ])('should return correct value and unit for %d ms', (input, expected) => {
     expect(relativeTimeParts(now + input, now)).toMatchObject(expected);
+  });
+});
+
+describe('nextTimestampUpdate', () => {
+  const now = new Date(2026, 11, 31, 23, 55).getTime();
+
+  test('keeps refreshing relative past dates and future countdowns', () => {
+    expect(nextTimestampUpdate(now - 30 * SECOND, now)).toBe(10 * SECOND);
+    expect(nextTimestampUpdate(now + 90 * MINUTE, now)).toBe(30 * MINUTE);
+    expect(nextTimestampUpdate(now - 8 * DAY + MINUTE, now)).toBe(MINUTE);
+  });
+
+  test('refreshes an older date at local New Year and then stops', () => {
+    const timestamp = new Date(2026, 7, 1).getTime();
+    expect(nextTimestampUpdate(timestamp, now)).toBe(5 * MINUTE);
+    expect(nextTimestampUpdate(timestamp, now + 5 * MINUTE)).toBeUndefined();
+  });
+
+  test('caps a distant New Year timeout and skips invalid dates', () => {
+    const summer = new Date(2026, 6, 1).getTime();
+    expect(nextTimestampUpdate(summer - 20 * DAY, summer)).toBe(MAX_TIMEOUT);
+    expect(nextTimestampUpdate(Number.NaN, now)).toBeUndefined();
   });
 });
 

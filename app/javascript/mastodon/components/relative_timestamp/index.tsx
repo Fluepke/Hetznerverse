@@ -4,13 +4,7 @@ import type { FC } from 'react';
 import { useIntl } from 'react-intl';
 import type { IntlShape } from 'react-intl';
 
-import {
-  formatTime,
-  MAX_TIMEOUT,
-  relativeTimeParts,
-  SECOND,
-  unitToTime,
-} from '@/mastodon/utils/time';
+import { formatTime, nextTimestampUpdate } from '@/mastodon/utils/time';
 
 import { MeasuringArticleContext } from '../scrollable_list/measurement_context';
 
@@ -78,16 +72,8 @@ export const RelativeTimestamp: FC<
 
     let timeoutId = 0;
     const scheduleNextUpdate = () => {
-      const { unit, delta } = relativeTimeParts(ts);
-      const unitDelay = unitToTime(unit);
-      const remainder = Math.abs(delta % unitDelay);
-      const minDelay = 10 * SECOND;
-      const delay = Math.min(
-        Math.max(delta < 0 ? unitDelay - remainder : remainder, minDelay),
-        MAX_TIMEOUT,
-      );
-
-      timeoutId = window.setTimeout(update, delay);
+      const delay = nextTimestampUpdate(ts);
+      if (delay !== undefined) timeoutId = window.setTimeout(update, delay);
     };
 
     const update = () => {

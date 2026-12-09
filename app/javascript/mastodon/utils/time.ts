@@ -119,8 +119,31 @@ const timeMessages = defineMessages({
   },
 });
 
-const DAYS_LIMIT = 7;
+const ABSOLUTE_PAST_AGE = 8 * DAY;
 const NOW_SECONDS = 10;
+
+export function nextTimestampUpdate(timestamp: number, now = Date.now()) {
+  if (!Number.isFinite(timestamp)) return;
+
+  if (now - timestamp >= ABSOLUTE_PAST_AGE) {
+    // An absolute date already showing the year has no scheduled label change.
+    if (!isSameYear(timestamp, now)) return;
+
+    // Dates from this year gain a year label at the next local New Year.
+    const newYear = new Date(now);
+    newYear.setFullYear(newYear.getFullYear() + 1, 0, 1);
+    newYear.setHours(0, 0, 0, 0);
+    return Math.min(newYear.getTime() - now, MAX_TIMEOUT);
+  }
+
+  const { unit, delta } = relativeTimeParts(timestamp, now);
+  const unitDelay = unitToTime(unit);
+  const remainder = Math.abs(delta % unitDelay);
+  return Math.min(
+    Math.max(delta < 0 ? unitDelay - remainder : remainder, 10 * SECOND),
+    MAX_TIMEOUT,
+  );
+}
 
 export function formatTime({
   timestamp,
@@ -146,7 +169,7 @@ export function formatTime({
     return formatFuture({ value, unit, intl });
   }
 
-  if (unit === 'day' && value < -DAYS_LIMIT) {
+  if (now - timestamp >= ABSOLUTE_PAST_AGE) {
     return formatAbsoluteTime({ timestamp, intl, now });
   }
 
