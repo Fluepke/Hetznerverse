@@ -30,8 +30,11 @@ export const LinkCard: React.FC<{
   card: CardShape;
   status: ExpandedStatusShape;
 }> = ({ card, status }) => {
+  const { variant } = useStatusContext();
+  const lazyLoad = variant === 'feed';
+
   if (card.type === 'video' || (card.image && card.width > card.height)) {
-    return <LinkEmbedCard card={card} status={status} />;
+    return <LinkEmbedCard card={card} status={status} lazyLoad={lazyLoad} />;
   }
 
   const providerUrl = new URL(card.provider_url || card.url);
@@ -62,14 +65,14 @@ export const LinkCard: React.FC<{
         <CardBody isDescription>{card.description}</CardBody>
       )}
 
-      <LinkCardAuthors authors={card.authors} />
+      <LinkCardAuthors authors={card.authors} lazyLoad={lazyLoad} />
     </Card>
   );
 };
 
-export const LinkCardAuthors: React.FC<Pick<CardShape, 'authors'>> = ({
-  authors,
-}) => {
+export const LinkCardAuthors: React.FC<
+  Pick<CardShape, 'authors'> & { lazyLoad?: boolean }
+> = ({ authors, lazyLoad }) => {
   const authorIds = authors
     .map(({ accountId }) => accountId)
     .filter((id): id is string => !!id);
@@ -90,13 +93,20 @@ export const LinkCardAuthors: React.FC<Pick<CardShape, 'authors'>> = ({
       />
 
       {authorIds.map((accountId) => (
-        <LinkCardAuthor authorId={accountId} key={accountId} />
+        <LinkCardAuthor
+          authorId={accountId}
+          key={accountId}
+          lazyLoad={lazyLoad}
+        />
       ))}
     </CardActions>
   );
 };
 
-const LinkCardAuthor: React.FC<{ authorId?: string }> = ({ authorId }) => {
+const LinkCardAuthor: React.FC<{ authorId: string; lazyLoad?: boolean }> = ({
+  authorId,
+  lazyLoad,
+}) => {
   const author = useAccount(authorId);
 
   if (!author) {
@@ -113,7 +123,7 @@ const LinkCardAuthor: React.FC<{ authorId?: string }> = ({ authorId }) => {
       className={classes.cardAuthor}
       clipPadding
     >
-      <Avatar account={author} />
+      <Avatar account={author} lazyLoad={lazyLoad} />
       <DisplayName variant='simple' account={author} />
     </Button>
   );
@@ -122,10 +132,9 @@ const LinkCardAuthor: React.FC<{ authorId?: string }> = ({ authorId }) => {
 const LinkEmbedCard: React.FC<{
   card: CardShape;
   status: ExpandedStatusShape;
-}> = ({ card, status }) => {
+  lazyLoad: boolean;
+}> = ({ card, status, lazyLoad }) => {
   const [hidden, { onFalse: onShow }] = useToggle(status.sensitive);
-  const { variant } = useStatusContext();
-  const lazyLoad = variant === 'feed';
 
   if (hidden) {
     return (

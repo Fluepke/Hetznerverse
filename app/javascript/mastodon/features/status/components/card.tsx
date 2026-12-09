@@ -269,7 +269,7 @@ export const Card: React.FC<CardProps> = ({
         <CardDescription card={card} />
       </a>
 
-      {author && <LinkCardAuthors authors={card.authors} />}
+      {author && <LinkCardAuthors authors={card.authors} lazyLoad={lazyLoad} />}
     </>
   );
 };
