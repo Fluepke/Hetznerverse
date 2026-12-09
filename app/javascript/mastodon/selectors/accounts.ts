@@ -1,3 +1,4 @@
+import { weakMapMemoize } from '@reduxjs/toolkit';
 import type { Map as ImmutableMap } from 'immutable';
 import { Record as ImmutableRecord, List as ImmutableList } from 'immutable';
 
@@ -54,10 +55,15 @@ export function makeGetAccount() {
   );
 }
 
-export const selectPlainAccount = createAppSelector(
-  [(state, accountId?: string | null) => state.accounts.get(accountId ?? '')],
-  (account) => (account?.toJS() as AccountShapeFull | undefined) ?? null,
+export const getPlainAccount = weakMapMemoize(
+  (account?: Account) =>
+    (account?.toJS() as AccountShapeFull | undefined) ?? null,
 );
+
+export const selectPlainAccount = (
+  state: RootState,
+  accountId?: string | null,
+) => getPlainAccount(state.accounts.get(accountId ?? ''));
 
 export const selectIsAccountLocal = createAppSelector(
   [selectPlainAccount],

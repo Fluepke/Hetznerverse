@@ -1,13 +1,18 @@
+import { weakMapMemoize } from '@reduxjs/toolkit';
 import type { OrderedSet as ImmutableOrderedSet } from 'immutable';
 
 import type { StatusInteractionIntent } from '@/mastodon/actions/interactions_typed';
+import type { AccountShapeFull } from '@/mastodon/models/account';
 import type {
+  AccountStatusShape,
   ExpandedStatusShape,
+  Status,
   StatusShape,
 } from '@/mastodon/models/status';
+import type { RootState } from '@/mastodon/store';
 import { createAppSelector } from '@/mastodon/store/typed_functions';
 
-import { selectIsAccountLocal, selectPlainAccount } from './accounts';
+import { getPlainAccount, selectIsAccountLocal } from './accounts';
 import { selectStatusFilters } from './filters';
 
 export const getStatusList = createAppSelector(
@@ -18,61 +23,74 @@ export const getStatusList = createAppSelector(
   (items) => items.toList(),
 );
 
-export const selectPlainStatus = createAppSelector(
-  [(state, statusId?: string | null) => state.statuses.get(statusId ?? '')],
-  (status) => {
-    // Check for statuses that are just `{isLoading: true}`.
-    if (!status?.get('id')) {
-      return null;
-    }
-    return status.toJS() as unknown as StatusShape;
+const getPlainStatus = weakMapMemoize((status?: Status) => {
+  // Check for statuses that are just `{isLoading: true}`.
+  if (!status?.get('id')) return null;
+
+  return status.toJS() as unknown as StatusShape;
+});
+
+export const selectPlainStatus = (state: RootState, statusId?: string | null) =>
+  getPlainStatus(state.statuses.get(statusId ?? ''));
+
+const joinAccount = weakMapMemoize(
+  (status: StatusShape, account: AccountShapeFull): AccountStatusShape => ({
+    ...status,
+    account,
+  }),
+);
+
+// The status and account tables can stay unchanged across many Redux updates.
+const getAccountStatus = weakMapMemoize(
+  (
+    statuses: RootState['statuses'],
+    accounts: RootState['accounts'],
+    statusId?: string | null,
+  ) => {
+    const status = getPlainStatus(statuses.get(statusId ?? ''));
+    if (!status || typeof status.account !== 'string') return null;
+
+    const account = getPlainAccount(accounts.get(status.account));
+    return account ? joinAccount(status, account) : null;
   },
 );
 
-export const selectAccountStatus = createAppSelector(
-  [
-    selectPlainStatus,
-    (state, statusId?: string | null) => {
-      const accountId = state.statuses.getIn([statusId, 'account']);
-      if (typeof accountId !== 'string') {
-        return null;
-      }
-      return selectPlainAccount(state, accountId);
-    },
-  ],
-  (status, account) => {
-    if (!status || !account) {
-      return null;
-    }
-    return {
-      ...status,
-      account,
-    };
+export const selectAccountStatus = (
+  state: RootState,
+  statusId?: string | null,
+) => getAccountStatus(state.statuses, state.accounts, statusId);
+
+const joinReblog = weakMapMemoize(
+  (
+    status: AccountStatusShape,
+    reblog?: AccountStatusShape,
+  ): ExpandedStatusShape => ({
+    ...status,
+    reblog,
+  }),
+);
+
+const getExpandedStatus = weakMapMemoize(
+  (
+    statuses: RootState['statuses'],
+    accounts: RootState['accounts'],
+    statusId?: string | null,
+  ) => {
+    const status = getAccountStatus(statuses, accounts, statusId);
+    if (!status) return null;
+
+    const reblog =
+      typeof status.reblog === 'string'
+        ? getAccountStatus(statuses, accounts, status.reblog)
+        : null;
+    return joinReblog(status, reblog ?? undefined);
   },
 );
 
-export const selectExpandedStatus = createAppSelector(
-  [
-    selectAccountStatus,
-    (state, statusId: string) => {
-      const reblogId = state.statuses.getIn([statusId, 'reblog']);
-      if (typeof reblogId !== 'string') {
-        return null;
-      }
-      return selectAccountStatus(state, reblogId);
-    },
-  ],
-  (status, reblog): ExpandedStatusShape | null => {
-    if (!status) {
-      return null;
-    }
-
-    return {
-      ...status,
-      reblog: reblog ?? undefined,
-    };
-  },
-);
+export const selectExpandedStatus = (
+  state: RootState,
+  statusId?: string | null,
+) => getExpandedStatus(state.statuses, state.accounts, statusId);
 
 export const selectStatusLoadingState = createAppSelector(
   [
