@@ -10,7 +10,12 @@ import {
   showAnnouncements,
 } from '@/mastodon/actions/announcements';
 import type { ApiAnnouncementJSON } from '@/mastodon/api_types/announcements';
-import { useAppDispatch, useAppSelector } from '@/mastodon/store';
+import type { RootState } from '@/mastodon/store';
+import {
+  createAppSelector,
+  useAppDispatch,
+  useAppSelector,
+} from '@/mastodon/store';
 
 type AnnouncementItem = ImmutableRecord<ApiAnnouncementJSON>;
 
@@ -20,23 +25,33 @@ type AnnouncementsState = ImmutableRecord<{
   show: boolean;
 }>;
 
+const selectItems = (state: RootState) =>
+  (state.announcements as AnnouncementsState).get('items');
+
+const selectUnreadCount = createAppSelector([selectItems], (items) =>
+  items.count((item) => !item.get('read')),
+);
+
+const selectSummary = createAppSelector(
+  [
+    selectItems,
+    selectUnreadCount,
+    (state) => (state.announcements as AnnouncementsState).get('show'),
+  ],
+  (items, unreadAnnouncementCount, shouldShowAnnouncements) => ({
+    hasAnnouncements: !items.isEmpty(),
+    hasUnreadAnnouncements: unreadAnnouncementCount > 0,
+    shouldShowAnnouncements,
+    unreadAnnouncementCount,
+  }),
+);
+
 export function useHasAnnouncements({
   fetch = true,
 }: { fetch?: boolean } = {}) {
   const dispatch = useAppDispatch();
-  const hasAnnouncements = useAppSelector(
-    (state) =>
-      !(state.announcements as AnnouncementsState).get('items').isEmpty(),
-  );
-  const shouldShowAnnouncements = useAppSelector((state) =>
-    (state.announcements as AnnouncementsState).get('show'),
-  );
-  const unreadAnnouncementCount = useAppSelector((state) =>
-    (state.announcements as AnnouncementsState)
-      .get('items')
-      .count((item) => !item.get('read')),
-  );
-  const hasUnreadAnnouncements = !!unreadAnnouncementCount;
+  const summary = useAppSelector(selectSummary);
+  const { hasUnreadAnnouncements } = summary;
 
   useEffect(() => {
     if (hasUnreadAnnouncements) {
@@ -56,10 +71,5 @@ export function useHasAnnouncements({
     };
   }, [fetch, dispatch]);
 
-  return {
-    hasAnnouncements,
-    hasUnreadAnnouncements,
-    shouldShowAnnouncements,
-    unreadAnnouncementCount,
-  };
+  return summary;
 }
