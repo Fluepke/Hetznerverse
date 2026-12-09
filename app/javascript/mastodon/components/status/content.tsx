@@ -4,8 +4,11 @@ import { FormattedMessage } from 'react-intl';
 
 import classNames from 'classnames';
 
+import { weakMapMemoize } from '@reduxjs/toolkit';
+
 import { CaretRightIcon } from '@phosphor-icons/react';
 
+import { tokenizeText } from '@/mastodon/features/emoji/render';
 import { VERTICAL_LANG_CODES } from '@/mastodon/locales';
 import type {
   ExpandedStatusShape,
@@ -19,6 +22,28 @@ import classes from './content.module.scss';
 import { useHandlersForStatus } from './hooks';
 
 const MAX_LINES = 35;
+
+// Plain paragraphs have no attributes or link handlers to carry across remounts.
+const getPlainPostBody = weakMapMemoize((fragment: DocumentFragment) => {
+  const paragraphs: React.ReactNode[] = [];
+  for (const node of fragment.childNodes) {
+    if (
+      !(node instanceof HTMLParagraphElement) ||
+      node.hasAttributes() ||
+      node.childNodes.length !== 1 ||
+      node.firstChild?.nodeType !== Node.TEXT_NODE
+    ) {
+      return undefined;
+    }
+
+    const text = node.textContent;
+    if (!text || tokenizeText(text).some((token) => typeof token !== 'string'))
+      return undefined;
+
+    paragraphs.push(<p key={paragraphs.length}>{text}</p>);
+  }
+  return paragraphs.length ? paragraphs : undefined;
+});
 
 const overflowChecks = new WeakMap<
   Element,
@@ -95,6 +120,7 @@ export const StatusContent: React.FC<
   );
 
   const htmlHandlers = useHandlersForStatus(status);
+  const plainBody = htmlFragment ? getPlainPostBody(htmlFragment) : undefined;
 
   const isCollapsed = canCollapse && overflowing;
 
@@ -115,16 +141,22 @@ export const StatusContent: React.FC<
       ref={onRef}
       style={style}
     >
-      {text.trim().length > 0 && (
-        <EmojiHTML
-          className={classes.text}
-          lang={language}
-          htmlString={text}
-          htmlFragment={htmlFragment}
-          extraEmojis={status.emojis}
-          skipEmptyEmojiContexts
-          {...htmlHandlers}
-        />
+      {plainBody ? (
+        <div className={classes.text} lang={language}>
+          {plainBody}
+        </div>
+      ) : (
+        text.trim().length > 0 && (
+          <EmojiHTML
+            className={classes.text}
+            lang={language}
+            htmlString={text}
+            htmlFragment={htmlFragment}
+            extraEmojis={status.emojis}
+            skipEmptyEmojiContexts
+            {...htmlHandlers}
+          />
+        )
       )}
 
       {children}
