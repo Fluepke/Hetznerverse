@@ -101,8 +101,15 @@ const contextSensitiveHtml =
 // detached, read-only fragments used by the renderer and screen reader label.
 const statusHtmlFragments = new Map<string, DocumentFragment>();
 const statusHtmlFragmentLimit = 128;
+const plainParagraphs = new Map<
+  string,
+  { text: string; element: React.ReactElement }
+>();
 
 function getPlainParagraph(html: string) {
+  const cached = plainParagraphs.get(html);
+  if (cached) return cached;
+
   if (!html.startsWith('<p>') || !html.endsWith('</p>')) return;
 
   const text = html.slice(3, -4);
@@ -110,7 +117,13 @@ function getPlainParagraph(html: string) {
   if (!text || /[<&\r]/.test(text) || text.includes('\0')) return;
   if (tokenizeText(text).some((token) => typeof token !== 'string')) return;
 
-  return text;
+  const paragraph = { text, element: <p>{text}</p> };
+  if (plainParagraphs.size === statusHtmlFragmentLimit) {
+    const oldest = plainParagraphs.keys().next();
+    if (!oldest.done) plainParagraphs.delete(oldest.value);
+  }
+  plainParagraphs.set(html, paragraph);
+  return paragraph;
 }
 
 function getStatusHtmlFragment(html: string) {
@@ -196,7 +209,7 @@ export const Status = memo(function Status({
   const screenReaderText = useTextForScreenReader({
     status: hidden ? undefined : status,
     htmlFragment: originalFragment,
-    plainParagraph,
+    plainParagraph: plainParagraph?.text,
     reblogAcct: parent?.account.acct,
     isQuote: isQuotedPost,
   });
@@ -339,7 +352,7 @@ export const Status = memo(function Status({
               status={status}
               statusContent={statusContent}
               htmlFragment={htmlFragment}
-              plainParagraph={plainParagraph}
+              plainParagraph={plainParagraph?.element}
               onReadMore={onOpenCallback}
               onTranslate={onTranslate}
               collapsible={variant !== 'page'}
