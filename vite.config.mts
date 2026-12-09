@@ -51,6 +51,7 @@ export const config: UserConfigFnPromise = async ({ mode, command }) => {
   const outDir = path.resolve('public', outDirName);
   const entrypoints = await findEntrypoints();
   let applicationOnlyModules = new Set<string>();
+  let deferredComposerModules = new Set<string>();
 
   return {
     root: jsRoot,
@@ -146,6 +147,13 @@ export const config: UserConfigFnPromise = async ({ mode, command }) => {
           codeSplitting: {
             groups: [
               {
+                name: 'composer',
+                includeDependenciesRecursively: false,
+                test: (id) =>
+                  /(?:\.[jt]sx?|\.svg\?react|\.mjs)$/.test(id) &&
+                  deferredComposerModules.has(id),
+              },
+              {
                 name: 'application-shared',
                 minShareCount: 2,
                 maxModuleSize: 6 * 1024,
@@ -230,6 +238,23 @@ export const config: UserConfigFnPromise = async ({ mode, command }) => {
             [applicationEntry],
             getModuleInfo,
           );
+          const composerEntry = path.resolve(
+            jsRoot,
+            'mastodon/features/compose/panel.tsx',
+          );
+          deferredComposerModules = collectStaticModules(
+            [composerEntry],
+            getModuleInfo,
+          );
+          const nonComposerEntries = Object.entries(entrypoints)
+            .filter(([name]) => name !== 'share')
+            .map(([, entry]) => entry);
+          for (const module of collectStaticModules(
+            nonComposerEntries,
+            getModuleInfo,
+          )) {
+            deferredComposerModules.delete(module);
+          }
           const otherModules = collectStaticModules(
             Object.values(entrypoints).filter(
               (entry) => entry !== applicationEntry,

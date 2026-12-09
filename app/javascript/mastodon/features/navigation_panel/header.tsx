@@ -12,6 +12,7 @@ import {
 } from '@phosphor-icons/react';
 
 import { Button, IconButton } from '@/mastodon/components/button';
+import { prepareComposerPanel } from '@/mastodon/features/compose/load_panel';
 import { useIdentity } from '@/mastodon/identity_context';
 import { customAppIcon, domain, title } from '@/mastodon/initial_state';
 import { openNewComposer } from '@/mastodon/reducers/slices/composer';
@@ -82,6 +83,9 @@ export const NavigationHeader: React.FC<{
           <Button
             leadingIcon={PenNibIcon}
             onClick={openComposer}
+            onPointerEnter={prepareComposerPanel}
+            onPointerDown={prepareComposerPanel}
+            onFocus={prepareComposerPanel}
             variant='solid'
             color='accent'
             size='md'

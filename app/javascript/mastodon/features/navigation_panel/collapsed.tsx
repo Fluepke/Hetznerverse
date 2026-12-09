@@ -27,6 +27,7 @@ import {
   MenuTrigger,
 } from '@/mastodon/components/menu';
 import { FOCUS_TARGET } from '@/mastodon/components/navigation_focus_target';
+import { prepareComposerPanel } from '@/mastodon/features/compose/load_panel';
 import { useIdentity } from '@/mastodon/identity_context';
 import { trendsEnabled } from '@/mastodon/initial_state';
 import { openNewComposer } from '@/mastodon/reducers/slices/composer';
@@ -147,6 +148,9 @@ export const CollapsedNavigationPanel: React.FC<{
           <IconButton
             icon={PenNibIcon}
             onClick={openComposer}
+            onPointerEnter={prepareComposerPanel}
+            onPointerDown={prepareComposerPanel}
+            onFocus={prepareComposerPanel}
             variant='solid'
             color='accent'
             size='md'

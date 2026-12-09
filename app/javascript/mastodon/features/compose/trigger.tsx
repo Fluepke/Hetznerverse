@@ -36,12 +36,11 @@ import { includeMultiColumnPaths } from '@/mastodon/utils/react_router';
 import Bundle from '../ui/components/bundle';
 import { BREAKPOINTS, useBreakpoint } from '../ui/hooks/useBreakpoint';
 
+import { loadComposerPanel, prepareComposerPanel } from './load_panel';
 import type { ComposerPanelProps } from './panel';
 import classes from './trigger.module.scss';
 
 const NARROW_HEIGHT = 500;
-const loadComposer = () =>
-  import('./panel').then(({ ComposerPanel }) => ({ default: ComposerPanel }));
 
 const ComposerLoadError: React.FC<{ onRetry: () => void }> = ({ onRetry }) => {
   const handleRetry = useCallback(() => {
@@ -237,6 +236,9 @@ export const ComposeButton: React.FC<{
         <FloatingActionButton
           icon={PenNibIcon}
           onClick={handleComposerOpen}
+          onPointerEnter={prepareComposerPanel}
+          onPointerDown={prepareComposerPanel}
+          onFocus={prepareComposerPanel}
           {...floatingButtonProps}
         >
           <FormattedMessage id='tabs_bar.publish' defaultMessage='New Post' />
@@ -282,7 +284,7 @@ export const ComposeButton: React.FC<{
           onClick={handleMinimizedTextClick}
         >
           <Bundle
-            fetchComponent={loadComposer}
+            fetchComponent={loadComposerPanel}
             loading={LoadingIndicator}
             error={ComposerLoadError}
             renderDelay={200}
