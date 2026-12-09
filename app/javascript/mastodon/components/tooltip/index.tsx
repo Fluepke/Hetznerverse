@@ -65,11 +65,16 @@ export const Tooltip: React.FC<TooltipProps> = ({
   const uniqueId = useId();
   const tooltipId = id || uniqueId;
 
-  const [referenceElement, setReferenceElement] = useState<HTMLElement | null>(
-    null,
-  );
-  const [isOpen, setIsOpen] = useState(false);
+  const referenceElement = useRef<HTMLElement | null>(null);
+  const wantsOpen = useRef(false);
+  const [openReference, setOpenReference] = useState<HTMLElement | null>(null);
   const openTimeout = useRef<ReturnType<typeof setTimeout>>(null);
+
+  const setReference = useCallback((element: HTMLElement | null) => {
+    referenceElement.current = element;
+    // Keep an open tooltip attached if React replaces its trigger.
+    if (wantsOpen.current) setOpenReference(element);
+  }, []);
 
   const clearOpenTimeout = useCallback(() => {
     if (openTimeout.current !== null) {
@@ -79,22 +84,32 @@ export const Tooltip: React.FC<TooltipProps> = ({
   }, []);
 
   const open = useCallback(() => {
+    clearOpenTimeout();
+    const show = () => {
+      const element = referenceElement.current;
+      if (!element?.isConnected) return;
+      wantsOpen.current = true;
+      setOpenReference(element);
+    };
+
     if (shouldSkipOpenDelay) {
-      setIsOpen(true);
+      show();
+    } else {
+      openTimeout.current = setTimeout(() => {
+        openTimeout.current = null;
+        show();
+      }, 250);
     }
-    openTimeout.current = setTimeout(() => {
-      setIsOpen(true);
-      openTimeout.current = null;
-    }, 250);
-  }, []);
+  }, [clearOpenTimeout]);
 
   const close = useCallback(() => {
     clearOpenTimeout();
-    if (isOpen) {
+    if (wantsOpen.current) {
+      wantsOpen.current = false;
       suppressEnterDelayTemporarily();
+      setOpenReference(null);
     }
-    setIsOpen(false);
-  }, [clearOpenTimeout, isOpen]);
+  }, [clearOpenTimeout]);
 
   const handleFocus: React.FocusEventHandler = useCallback(
     (e) => {
@@ -121,7 +136,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
   const getTooltipProps = useCallback(
     <T extends Record<string, unknown>>(outerProps: T) => {
       const referenceProps = {
-        ref: setReferenceElement,
+        ref: setReference,
         onClick: close,
         onMouseEnter: open,
         onMouseLeave: close,
@@ -131,7 +146,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
 
       return mergeProps(outerProps, referenceProps);
     },
-    [close, handleFocus, open],
+    [close, handleFocus, open, setReference],
   );
 
   return (
@@ -143,29 +158,31 @@ export const Tooltip: React.FC<TooltipProps> = ({
           tooltipId,
         })
       }
-      {!isOpen && renderTextWhenClosed && (
+      {!openReference && renderTextWhenClosed && (
         <span hidden id={tooltipId}>
           {text}
         </span>
       )}
-      <Popover
-        isOpen={isOpen}
-        reference={referenceElement}
-        offset={offset}
-        placement={placement}
-        onClose={close}
-      >
-        {({ props: popoverProps }) => (
-          <TooltipElement
-            {...otherProps}
-            {...popoverProps}
-            id={tooltipId}
-            className={classNames(classes.tooltip, className)}
-          >
-            {text}
-          </TooltipElement>
-        )}
-      </Popover>
+      {openReference && (
+        <Popover
+          isOpen
+          reference={openReference}
+          offset={offset}
+          placement={placement}
+          onClose={close}
+        >
+          {({ props: popoverProps }) => (
+            <TooltipElement
+              {...otherProps}
+              {...popoverProps}
+              id={tooltipId}
+              className={classNames(classes.tooltip, className)}
+            >
+              {text}
+            </TooltipElement>
+          )}
+        </Popover>
+      )}
     </>
   );
 };
