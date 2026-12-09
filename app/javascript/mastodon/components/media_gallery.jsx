@@ -114,8 +114,14 @@ class Item extends PureComponent {
     e.stopPropagation();
   };
 
-  handleImageLoad = () => {
-    this.setState({ loaded: true });
+  handleImageLoad = ({ currentTarget }) => {
+    if (useBlurhash && this.props.attachment.get('blurhash')) {
+      if (!this.state.loaded) this.setState({ loaded: true });
+    } else if (currentTarget.dataset.loaded !== 'true') {
+      // The solid background follows the media element without another render.
+      this.loadedPlainPreview = true;
+      currentTarget.dataset.loaded = 'true';
+    }
   };
 
   handleImageError = () => {
@@ -140,19 +146,18 @@ class Item extends PureComponent {
 
     const description = attachment.getIn(['translation', 'description']) || attachment.get('description');
     const type = attachment.get('type');
+    const hash = useBlurhash && attachment.get('blurhash');
+    const loaded = this.state.loaded || this.loadedPlainPreview;
     let preview;
-    if (type === 'unknown' || !visible || !this.state.loaded) {
-      const hash = useBlurhash && attachment.get('blurhash');
-      preview = hash
-        ? <Blurhash hash={hash} className='media-gallery__preview' lazyLoad={lazyLoad} />
-        : <div className='media-gallery__preview' />;
+    if (hash && (type === 'unknown' || !visible || !loaded)) {
+      preview = <Blurhash hash={hash} className='media-gallery__preview' lazyLoad={lazyLoad} />;
     }
 
     if (type === 'unknown') {
       return (
         <div className={classNames('media-gallery__item', { standalone, 'media-gallery__item--tall': height === 100, 'media-gallery__item--wide': width === 100 })} key={attachment.get('id')}>
           <a className='media-gallery__item-thumbnail' href={attachment.get('remote_url') || attachment.get('url')} style={{ cursor: 'pointer' }} title={description} lang={lang} target='_blank' rel='noopener'>
-            {preview}
+            {preview ?? <div className='media-gallery__preview' />}
           </a>
         </div>
       );
@@ -231,7 +236,16 @@ class Item extends PureComponent {
     }
 
     return (
-      <div className={classNames('media-gallery__item', { standalone, 'media-gallery__item--error': this.state.error, 'media-gallery__item--tall': height === 100, 'media-gallery__item--wide': width === 100 })} key={attachment.get('id')}>
+      <div
+        className={classNames('media-gallery__item', {
+          standalone,
+          'media-gallery__item--plain-preview': !hash && (!visible || !this.state.loaded),
+          'media-gallery__item--error': this.state.error,
+          'media-gallery__item--tall': height === 100,
+          'media-gallery__item--wide': width === 100,
+        })}
+        key={attachment.get('id')}
+      >
         {preview}
 
         {visible && thumbnail}

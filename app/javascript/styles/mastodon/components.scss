@@ -4580,6 +4580,10 @@ a.status-card {
   outline-offset: -1px;
   z-index: 1;
 
+  &--plain-preview:not(:has(> .media-gallery__item-thumbnail > img[data-loaded], > .media-gallery__gifv > video[data-loaded])) {
+    background: rgb(from var(--color-bg-overlay) r g b / 100%);
+  }
+
   &--tall {
     grid-row: span 2;
   }
