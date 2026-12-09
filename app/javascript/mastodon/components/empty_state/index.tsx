@@ -1,15 +1,23 @@
+import { lazy, Suspense } from 'react';
+
 import { FormattedMessage } from 'react-intl';
 
 import classNames from 'classnames';
-
-import ElephantImage from '@/images/elephant_ui.svg?react';
 
 import { GIF } from '../gif';
 
 import classes from './empty_state.module.scss';
 
+const ElephantImage = lazy(() => import('@/images/elephant_ui.svg?react'));
+
 const images = {
-  default: <ElephantImage className={classes.defaultImage} />,
+  default: (
+    <Suspense
+      fallback={<span className={classes.imagePlaceholder} aria-hidden />}
+    >
+      <ElephantImage className={classes.defaultImage} aria-hidden />
+    </Suspense>
+  ),
   error: (
     <GIF src='/oops.gif' staticSrc='/oops.png' className={classes.errorImage} />
   ),
