@@ -140,6 +140,35 @@ class ScrollableList extends PureComponent {
     this.setScrollTop(newScrollTop);
   };
 
+  getVisibleAnchorArticle () {
+    const children = this.listNode?.children;
+    if (!children?.length) return null;
+
+    // Exclude the pending banner and loading controls from the ordered range.
+    const selector = 'article[data-id]';
+    let first = 0;
+    let last = children.length - 1;
+    while (first <= last && !children[first].matches(selector)) first++;
+    while (last >= first && !children[last].matches(selector)) last--;
+    if (first > last) return null;
+
+    const viewport = this.props.bindToDocument ? null : this.node.getBoundingClientRect();
+    const viewportTop = viewport?.top ?? 0;
+    const viewportBottom = viewport?.bottom ?? window.innerHeight;
+    let low = first;
+    let high = last + 1;
+    while (low < high) {
+      const middle = Math.floor((low + high) / 2);
+      if (children[middle].getBoundingClientRect().top < viewportTop) low = middle + 1;
+      else high = middle;
+    }
+
+    if (low <= last && children[low].getBoundingClientRect().top < viewportBottom) {
+      return children[low];
+    }
+    return children[Math.max(first, low - 1)];
+  }
+
   getSnapshotBeforeUpdate (prevProps) {
     const firstItemChanged = this.getFirstChildKey(prevProps) !== this.getFirstChildKey(this.props);
     const pendingChanged = (prevProps.numPending > 0) !== (this.props.numPending > 0);
@@ -152,14 +181,15 @@ class ScrollableList extends PureComponent {
 
     // At the top, show live arrivals and the pending button without scrolling.
     // Keep an open menu or the reader's place when they explicitly load pending posts.
-    if (this.getScrollTop() === 0 && !this.props.preventScroll && !loadedPending) {
+    const scrollTop = this.getScrollTop();
+    if (scrollTop === 0 && !this.props.preventScroll && !loadedPending) {
       return null;
     }
 
-    const article = this.listNode?.querySelector(':scope > article[data-id]');
+    const article = this.getVisibleAnchorArticle();
 
     if (article) {
-      return { article, top: article.offsetTop, scrollTop: this.getScrollTop() };
+      return { article, top: article.offsetTop, scrollTop };
     }
 
     return null;
@@ -171,8 +201,34 @@ class ScrollableList extends PureComponent {
     if (this.listNode && snapshot?.article.parentElement === this.listNode) {
       // Use the pre-update scroll position. The browser may already have
       // applied its own scroll anchoring by the time React commits.
-      this.setScrollTop(snapshot.scrollTop + snapshot.article.offsetTop - snapshot.top);
+      const { article } = snapshot;
+      const top = article.offsetTop;
+      this.setScrollTop(snapshot.scrollTop + top - snapshot.top);
+      this.keepAnchorThroughNextPaint(article, top);
     }
+  }
+
+  keepAnchorThroughNextPaint (article, committedTop) {
+    cancelAnimationFrame(this.anchorFrame);
+    let expectedScrollTop = this.getScrollTop();
+    let top = committedTop;
+    let framesLeft = 2;
+
+    const correct = () => {
+      if (article.parentElement !== this.listNode || this.getScrollTop() !== expectedScrollTop) return;
+
+      // An edited post above the anchor can finish resizing after this commit.
+      const nextTop = article.offsetTop;
+      if (nextTop !== top) {
+        this.setScrollTop(expectedScrollTop + nextTop - top);
+        expectedScrollTop = this.getScrollTop();
+        top = nextTop;
+      }
+
+      if (--framesLeft > 0) this.anchorFrame = requestAnimationFrame(correct);
+    };
+
+    this.anchorFrame = requestAnimationFrame(correct);
   }
 
   cacheMediaWidth = (width) => {
@@ -182,6 +238,7 @@ class ScrollableList extends PureComponent {
   };
 
   componentWillUnmount () {
+    cancelAnimationFrame(this.anchorFrame);
     this.handleScroll.cancel();
     this.detachScrollListener();
     this.detachIntersectionObserver();
