@@ -37,7 +37,8 @@ const randomUpTo = max =>
  * @typedef {import('mastodon/store').AppDispatch} Dispatch
  * @typedef {import('mastodon/store').GetState} GetState
  * @typedef {import('redux').UnknownAction} UnknownAction
- * @typedef {(dispatch: Dispatch, getState: GetState) => Promise<void>} FallbackFunction
+ * @typedef {(update: () => void) => void} ApplyWhenIdle
+ * @typedef {(dispatch: Dispatch, getState: GetState, applyWhenIdle: ApplyWhenIdle) => Promise<void>} FallbackFunction
  */
 
 /**
@@ -50,7 +51,7 @@ const randomUpTo = max =>
  * @param {Object.<string, string>} params
  * @param {Object} options
  * @param {FallbackFunction} [options.fallback]
- * @param {() => UnknownAction} [options.fillGaps]
+ * @param {(applyWhenIdle: ApplyWhenIdle) => UnknownAction} [options.fillGaps]
  * @param {(status: object) => boolean} [options.accept]
  * @returns {StreamThunk}
  */
@@ -84,7 +85,7 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
         applyWhenScrollbarIdle(() => {
           if (pollingId !== timer) return;
 
-          void fallback(dispatch, getState).then(() => {
+          void fallback(dispatch, getState, applyWhenScrollbarIdle).then(() => {
             if (pollingId === timer) scheduleFallback(fallback, 20000 + randomUpTo(20000));
           });
         });
@@ -99,7 +100,7 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
 
         applyWhenScrollbarIdle(() => {
           dispatch(connectTimeline(timelineId));
-          if (options.fillGaps) dispatch(options.fillGaps());
+          if (options.fillGaps) dispatch(options.fillGaps(applyWhenScrollbarIdle));
         });
       },
 
@@ -190,9 +191,11 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
 
 /**
  * @param {Dispatch} dispatch
+ * @param {GetState} _getState
+ * @param {ApplyWhenIdle} applyWhenIdle
  */
-async function refreshHomeTimelineAndNotification(dispatch) {
-  await dispatch(expandHomeTimeline({ maxId: undefined }));
+async function refreshHomeTimelineAndNotification(dispatch, _getState, applyWhenIdle) {
+  await dispatch(expandHomeTimeline({ maxId: undefined }, applyWhenIdle));
 
   // TODO: polling for merged notifications
   try {
