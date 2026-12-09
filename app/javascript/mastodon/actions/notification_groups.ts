@@ -71,6 +71,7 @@ function getExcludedTypes(state: RootState) {
 function dispatchAssociatedRecords(
   dispatch: AppDispatch,
   notifications: ApiNotificationGroupJSON[] | ApiNotificationJSON[],
+  options: { batch?: boolean } = {},
 ) {
   const fetchedAccounts: ApiAccountJSON[] = [];
   const fetchedStatuses: ApiStatusJSON[] = [];
@@ -95,13 +96,26 @@ function dispatchAssociatedRecords(
   });
 
   if (fetchedAccounts.length > 0)
-    dispatch(importFetchedAccounts(fetchedAccounts));
+    dispatch(importFetchedAccounts(fetchedAccounts, options));
 
   if (fetchedStatuses.length > 0)
-    dispatch(importFetchedStatuses(fetchedStatuses));
+    dispatch(importFetchedStatuses(fetchedStatuses, options));
 
   if (collections.length > 0)
     void fetchAccountsForCollectionPreview(collections, dispatch);
+}
+
+function importNotificationResponse(
+  { notifications, accounts, statuses }: Awaited<
+    ReturnType<typeof apiFetchNotificationGroups>
+  >,
+  dispatch: AppDispatch,
+) {
+  // The thunk's fulfilled action also notifies subscribers about the imports.
+  const options = { batch: true };
+  if (accounts.length > 0) dispatch(importFetchedAccounts(accounts, options));
+  dispatch(importFetchedStatuses(statuses, options));
+  dispatchAssociatedRecords(dispatch, notifications, options);
 }
 
 function selectNotificationGroupedTypes(state: RootState) {
@@ -119,10 +133,9 @@ export const fetchNotifications = createDataLoadingThunk(
       grouped_types: selectNotificationGroupedTypes(getState()),
       exclude_types: getExcludedTypes(getState()),
     }),
-  ({ notifications, accounts, statuses }, { dispatch }) => {
-    dispatch(importFetchedAccounts(accounts));
-    dispatch(importFetchedStatuses(statuses));
-    dispatchAssociatedRecords(dispatch, notifications);
+  (response, { dispatch }) => {
+    importNotificationResponse(response, dispatch);
+    const { notifications } = response;
     const payload: (ApiNotificationGroupJSON | NotificationGap)[] =
       notifications;
 
@@ -144,12 +157,9 @@ export const fetchNotificationsGap = createDataLoadingThunk(
       max_id: params.gap.maxId,
       exclude_types: getExcludedTypes(getState()),
     }),
-  ({ notifications, accounts, statuses }, { dispatch }) => {
-    dispatch(importFetchedAccounts(accounts));
-    dispatch(importFetchedStatuses(statuses));
-    dispatchAssociatedRecords(dispatch, notifications);
-
-    return { notifications };
+  (response, { dispatch }) => {
+    importNotificationResponse(response, dispatch);
+    return { notifications: response.notifications };
   },
 );
 
@@ -168,12 +178,9 @@ export const pollRecentNotifications = createDataLoadingThunk(
         : undefined,
     });
   },
-  ({ notifications, accounts, statuses }, { dispatch }) => {
-    dispatch(importFetchedAccounts(accounts));
-    dispatch(importFetchedStatuses(statuses));
-    dispatchAssociatedRecords(dispatch, notifications);
-
-    return { notifications };
+  (response, { dispatch }) => {
+    importNotificationResponse(response, dispatch);
+    return { notifications: response.notifications };
   },
   {
     useLoadingBar: false,

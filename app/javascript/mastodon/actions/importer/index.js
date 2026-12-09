@@ -46,8 +46,9 @@ function prepareAccounts(accounts) {
   return [...normalAccounts.values()];
 }
 
-export function importFetchedAccounts(accounts) {
-  return importAccounts({ accounts: prepareAccounts(accounts) });
+export function importFetchedAccounts(accounts, options = {}) {
+  const action = importAccounts({ accounts: prepareAccounts(accounts) });
+  return options.batch ? { ...action, meta: { [SHOULD_AUTOBATCH]: true } } : action;
 }
 
 export function importFetchedStatus(status, options = {}) {
