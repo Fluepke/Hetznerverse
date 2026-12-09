@@ -178,5 +178,10 @@
 }
 
 .collapsibleFrame {
-  position: relative;
+  display: contents;
+
+  &.frameWithControl {
+    display: block;
+    position: relative;
+  }
 }

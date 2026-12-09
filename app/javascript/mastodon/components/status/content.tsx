@@ -133,7 +133,12 @@ export const StatusContent: React.FC<
   if (!canCollapse) return content;
 
   return (
-    <div className={classes.collapsibleFrame}>
+    <div
+      className={classNames(
+        classes.collapsibleFrame,
+        isCollapsed && classes.frameWithControl,
+      )}
+    >
       {content}
       {isCollapsed && (
         <Button
