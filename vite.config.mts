@@ -22,6 +22,7 @@ import manifestSRI from 'vite-plugin-manifest-sri';
 import svgr from 'vite-plugin-svgr';
 
 import { MastodonAssetsManifest } from './config/vite/plugin-assets-manifest.mts';
+import { MastodonEmojiPickerData } from './config/vite/plugin-emoji-picker-data.mts';
 import { MastodonThemes } from './config/vite/plugin-mastodon-themes.mts';
 import { MastodonServiceWorkerChunkPaths } from './config/vite/plugin-sw-chunk-paths.mts';
 import { MastodonServiceWorkerLocales } from './config/vite/plugin-sw-locales.mts';
@@ -325,6 +326,7 @@ export const config: UserConfigFnPromise = async ({ mode, command }) => {
       formatjs(),
       MastodonThemes(),
       MastodonAssetsManifest(),
+      MastodonEmojiPickerData(),
       MastodonServiceWorkerLocales(),
       MastodonServiceWorkerChunkPaths(),
       legacy({
