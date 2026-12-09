@@ -73,8 +73,8 @@ export const ScrollContext: React.FC<ScrollContextProps> = ({
    */
   const [scrollBehavior] = useState(
     // eslint-disable-next-line react-hooks/refs
-    (): ScrollBehaviorInstance =>
-      new ScrollBehavior({
+    (): ScrollBehaviorInstance => {
+      const behavior = new ScrollBehavior<LocationBase, MastodonLocation>({
         addNavigationListener: history.listen.bind(history),
         stateStorage,
         getCurrentLocation: () =>
@@ -90,7 +90,23 @@ export const ScrollContext: React.FC<ScrollContextProps> = ({
             prevLocationContext,
             locationContext,
           ),
-      }),
+      });
+
+      const scrollToTarget = behavior.scrollToTarget.bind(behavior);
+      behavior.scrollToTarget = (element, target) => {
+        // The library passes window here too. Apply both coordinates together
+        // so setting the horizontal offset cannot move the viewport vertically.
+        if (Object.is(element, window) && typeof target !== 'string') {
+          const [left, top] = target;
+          if (window.scrollX !== left || window.scrollY !== top)
+            window.scrollTo(left, top);
+        } else {
+          scrollToTarget(element, target);
+        }
+      };
+
+      return behavior;
+    },
   );
 
   /**
