@@ -4,6 +4,7 @@ import { defineMessages, useIntl } from 'react-intl';
 
 import { useHistory } from 'react-router';
 
+import { weakMapMemoize } from '@reduxjs/toolkit';
 import { fromJS } from 'immutable';
 
 import {
@@ -442,22 +443,16 @@ function getScreenReaderContent(html: string, fragment?: DocumentFragment) {
   return content;
 }
 
-export function useTextForScreenReader({
-  status,
-  htmlFragment,
-  reblogAcct,
-  isQuote = false,
-}: {
-  status?: AccountStatusShape | ExpandedStatusShape | null;
-  htmlFragment?: DocumentFragment;
-  reblogAcct?: string;
-  isQuote?: boolean;
-}) {
-  const intl = useIntl();
-  return useMemo(() => {
-    if (!status) {
-      return '';
-    }
+// Timeline placeholders temporarily drop the visible label. Reuse it when
+// the same status, locale and render context come back into view.
+const getStatusScreenReaderText = weakMapMemoize(
+  (
+    status: AccountStatusShape | ExpandedStatusShape,
+    intl: ReturnType<typeof useIntl>,
+    htmlFragment: DocumentFragment | undefined,
+    reblogAcct: string | undefined,
+    isQuote: boolean,
+  ) => {
     const displayName = status.account.display_name;
 
     const spoilerText = status.translation?.spoiler_text ?? status.spoiler_text;
@@ -488,7 +483,24 @@ export function useTextForScreenReader({
     ].filter((val) => !!val);
 
     return values.join(', ');
-  }, [htmlFragment, intl, isQuote, reblogAcct, status]);
+  },
+);
+
+export function useTextForScreenReader({
+  status,
+  htmlFragment,
+  reblogAcct,
+  isQuote = false,
+}: {
+  status?: AccountStatusShape | ExpandedStatusShape | null;
+  htmlFragment?: DocumentFragment;
+  reblogAcct?: string;
+  isQuote?: boolean;
+}) {
+  const intl = useIntl();
+  return status
+    ? getStatusScreenReaderText(status, intl, htmlFragment, reblogAcct, isQuote)
+    : '';
 }
 
 export function useHandlersForStatus(
