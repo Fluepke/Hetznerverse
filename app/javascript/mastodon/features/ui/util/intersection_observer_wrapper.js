@@ -63,15 +63,13 @@ class IntersectionObserverWrapper {
 
     // Hide callbacks can replace several articles in one React commit.
     const top = root.scrollTop;
-    if (!top) return;
-
-    const snapshot = { top, height: root.scrollHeight };
+    const snapshot = { top, height: top ? root.scrollHeight : null };
     this.pendingScrollSnapshot = snapshot;
     queueMicrotask(() => {
       if (this.pendingScrollSnapshot !== snapshot) return;
       this.pendingScrollSnapshot = null;
       // Replacing rendered contents at the same height should not move the column.
-      if (root.scrollHeight === snapshot.height && root.scrollTop !== snapshot.top) {
+      if (snapshot.top && root.scrollTop !== snapshot.top && root.scrollHeight === snapshot.height) {
         root.scrollTop = snapshot.top;
       }
     });
