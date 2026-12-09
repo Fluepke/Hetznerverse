@@ -950,10 +950,6 @@ body > [data-popover-placement] {
     display: inline-block; // to not show broken images
   }
 
-  &--loading {
-    background-color: var(--color-bg-tertiary);
-  }
-
   &--inline {
     display: inline-block;
     vertical-align: middle;

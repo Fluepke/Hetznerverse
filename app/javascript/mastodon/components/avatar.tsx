@@ -42,7 +42,6 @@ export const Avatar: React.FC<Props> = ({
   counterBorderColor,
 }) => {
   const { hovering, handleMouseEnter, handleMouseLeave } = useHovering(animate);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
   const style =
@@ -56,10 +55,6 @@ export const Avatar: React.FC<Props> = ({
 
   const src = hovering || animate ? account?.avatar : account?.avatar_static;
 
-  const handleLoad = useCallback(() => {
-    setLoading(false);
-  }, [setLoading]);
-
   const handleError = useCallback(() => {
     setError(true);
   }, [setError]);
@@ -68,7 +63,6 @@ export const Avatar: React.FC<Props> = ({
     <span
       className={classNames(className, 'account__avatar', {
         'account__avatar--inline': inline,
-        'account__avatar--loading': loading,
       })}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
@@ -79,7 +73,6 @@ export const Avatar: React.FC<Props> = ({
           src={src}
           alt={alt}
           loading={lazyLoad ? 'lazy' : undefined}
-          onLoad={handleLoad}
           onError={handleError}
         />
       )}
