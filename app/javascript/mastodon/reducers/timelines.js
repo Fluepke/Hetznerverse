@@ -67,6 +67,21 @@ const prependTimelineStatus = (items, statusId) => {
   return next;
 };
 
+const appendTimelinePage = (items, page) => {
+  const index = items.size >= minIndexedTimelineSize ? getIndexedTimelineIds(items) : null;
+  const seen = new Set(index ? undefined : items);
+  const added = [];
+  for (const id of page) {
+    if (seen.has(id) || index?.has(id)) continue;
+    seen.add(id);
+    added.push(id);
+  }
+  if (!added.length) return items;
+
+  const next = items.concat(added);
+  if (index) indexedTimelineIds.set(next, index.union(added));
+  return next;
+};
 
 const expandNormalizedTimeline = (state, timeline, newIds, next, isPartial, isLoadingRecent, usePendingItems, resolvedGapAfter) => {
   // This method is pretty tricky because:
@@ -97,6 +112,14 @@ const expandNormalizedTimeline = (state, timeline, newIds, next, isPartial, isLo
       const oldest = newIds.last();
 
       mMap.update(usePendingItems ? 'pendingItems' : 'items', ImmutableList(), oldIds => {
+        const tail = oldIds.last();
+        // If both merge boundaries land after the tail, keep the old list
+        // intact and append only the incoming IDs that are still missing.
+        if (!isPartial && (oldIds.isEmpty() || (!isNonStatusId(tail) &&
+          compareId(tail, oldest) >= 0 && compareId(tail, newest) > 0))) {
+          return appendTimelinePage(oldIds, newIds);
+        }
+
         // Now this gets tricky, as we don't necessarily know for sure where the gap to fill is
         // and some items in the timeline may not be properly ordered.
 
