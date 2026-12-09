@@ -1,6 +1,8 @@
+import type { ApiCustomEmojiJSON } from '@/mastodon/api_types/custom_emoji';
 import { initialState } from '@/mastodon/initial_state';
 import { onceAsyncByArgs } from '@/mastodon/utils/promises';
 
+import type { CustomEmojiCatalog } from './catalog';
 import { EMOJI_DB_RELOAD_EVENT } from './constants';
 import { toSupportedLocale } from './locale';
 import type { EmojiWorkerMessage } from './types';
@@ -57,8 +59,8 @@ export async function initializeEmoji() {
       const { type } = message;
       if (type === 'log') {
         workerLog(message.message);
-      } else if (type === 'done' && message.storeName === 'custom') {
-        void loadEmojisToStore();
+      } else if (type === 'custom-catalog') {
+        void loadEmojisToStore(message.catalog);
       } else if (type === 'db-blocked') {
         window.dispatchEvent(new Event(EMOJI_DB_RELOAD_EVENT));
       }
@@ -88,9 +90,8 @@ async function fallbackLoad() {
     await import('./loader');
 
   const customEmojis = await importCustomEmojiData();
-  if (customEmojis && customEmojis.length > 0) {
-    log('loaded %d custom emojis', customEmojis.length);
-  }
+  if (customEmojis) await publishCustomEmojis(customEmojis);
+  else await loadEmojisToStore();
 
   const shortcodes = await importLegacyShortcodes();
   if (shortcodes?.length) {
@@ -101,7 +102,6 @@ async function fallbackLoad() {
   if (emojis) {
     log('loaded %d emojis to locale %s', emojis.length, userLocale);
   }
-  await loadEmojisToStore();
 }
 
 export async function loadCustomEmoji() {
@@ -114,9 +114,14 @@ export async function loadCustomEmoji() {
 
 const refreshCustomEmojiWithoutWorker = onceAsyncByArgs(async () => {
   const { importCustomEmojiData } = await import('./loader');
-  await importCustomEmojiData(true);
-  await loadEmojisToStore();
+  const emojis = await importCustomEmojiData(true);
+  if (emojis) await publishCustomEmojis(emojis);
 });
+
+async function publishCustomEmojis(emojis: ApiCustomEmojiJSON[]) {
+  const { buildCustomEmojiCatalog } = await import('./catalog');
+  await loadEmojisToStore(buildCustomEmojiCatalog(emojis));
+}
 
 function messageWorker(data: EmojiWorkerMessage | string) {
   if (!worker) {
@@ -132,13 +137,16 @@ function messageWorker(data: EmojiWorkerMessage | string) {
   }
 }
 
-async function loadEmojisToStore() {
+async function loadEmojisToStore(catalog?: CustomEmojiCatalog) {
   const { store } = await import('@/mastodon/store');
-  const { loadCustomEmojis, loadLocale } =
+  const { loadCustomEmojis, replaceCustomEmojiCatalog } =
     await import('@/mastodon/reducers/slices/emojis');
 
-  loadLocale(userLocale);
-  await store.dispatch(loadCustomEmojis());
+  if (catalog) {
+    store.dispatch(replaceCustomEmojiCatalog(catalog));
+  } else {
+    await store.dispatch(loadCustomEmojis());
+  }
 
   log('loaded emoji data into store');
 }

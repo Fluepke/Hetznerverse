@@ -6,6 +6,7 @@ import type { ApiCustomEmojiJSON } from '@/mastodon/api_types/custom_emoji';
 import type { CustomEmoji } from '@/mastodon/models/custom_emoji';
 import type { RequiredExcept } from '@/mastodon/utils/types';
 
+import type { CustomEmojiCatalog } from './catalog';
 import type {
   EMOJI_DB_NAME_SHORTCODES,
   EMOJI_MODE_NATIVE,
@@ -83,6 +84,7 @@ export type ExtraCustomEmojiMap = Record<
 export type EmojiWorkerMessage =
   | { type: 'ready' }
   | { type: 'db-blocked' }
+  | { type: 'custom-catalog'; catalog: CustomEmojiCatalog }
   | {
       type: 'load';
       storeName: string;

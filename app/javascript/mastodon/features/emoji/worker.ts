@@ -2,6 +2,7 @@ import debug from 'debug';
 
 import { onceAsyncByArgs } from '@/mastodon/utils/promises';
 
+import { buildCustomEmojiCatalog } from './catalog';
 import { EMOJI_DB_NAME_SHORTCODES, EMOJI_TYPE_CUSTOM } from './constants';
 import {
   importCustomEmojiData,
@@ -25,7 +26,14 @@ function handleMessage(event: MessageEvent<EmojiWorkerMessage>) {
 const loadData = onceAsyncByArgs(async (storeName: string, force: boolean) => {
   let importCount: number | undefined;
   if (storeName === EMOJI_TYPE_CUSTOM) {
-    importCount = (await importCustomEmojiData(force))?.length;
+    const emojis = await importCustomEmojiData(force);
+    if (emojis) {
+      self.postMessage({
+        type: 'custom-catalog',
+        catalog: buildCustomEmojiCatalog(emojis),
+      } satisfies EmojiWorkerMessage);
+    }
+    return;
   } else if (storeName === EMOJI_DB_NAME_SHORTCODES) {
     importCount = (await importLegacyShortcodes())?.length;
   } else {
