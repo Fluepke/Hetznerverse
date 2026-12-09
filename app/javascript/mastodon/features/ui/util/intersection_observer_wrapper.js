@@ -23,24 +23,35 @@ class IntersectionObserverWrapper {
       entries.forEach((entry) => {
         const height = entry.borderBoxSize?.[0]?.blockSize;
         if (height > 0) {
-          this.callbacks.get(entry.target)?.onResize(height);
+          const callbacks = this.callbacks.get(entry.target);
+          if (callbacks?.observeSize) callbacks.onResize(height);
         }
       });
     });
 
-    for (const node of this.callbacks.keys()) {
-      this.observeNode(node);
+    for (const [node, { observeSize }] of this.callbacks) {
+      this.observeNode(node, observeSize);
     }
   }
 
-  observe (node, onIntersection, onResize) {
-    this.callbacks.set(node, { onIntersection, onResize });
-    this.observeNode(node);
+  observe (node, onIntersection, onResize, observeSize) {
+    this.callbacks.set(node, { onIntersection, onResize, observeSize });
+    this.observeNode(node, observeSize);
   }
 
-  observeNode (node) {
+  observeNode (node, observeSize) {
     this.observer?.observe(node);
-    this.resizeObserver?.observe(node, { box: 'border-box' });
+    if (observeSize) this.resizeObserver?.observe(node, { box: 'border-box' });
+  }
+
+  setSizeObserved (node, observeSize) {
+    const callbacks = this.callbacks.get(node);
+    callbacks.observeSize = observeSize;
+    if (observeSize) {
+      this.resizeObserver?.observe(node, { box: 'border-box' });
+    } else {
+      this.resizeObserver?.unobserve(node);
+    }
   }
 
   isObserved (node) {

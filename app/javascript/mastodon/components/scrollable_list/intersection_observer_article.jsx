@@ -48,11 +48,13 @@ export default class IntersectionObserverArticle extends Component {
 
   componentDidMount () {
     const { intersectionObserverWrapper } = this.props;
+    this.observingSize = !this.node.style.height;
 
     intersectionObserverWrapper.observe(
       this.node,
       this.handleIntersection,
       this.handleResize,
+      this.observingSize,
     );
 
     this.componentMounted = true;
@@ -69,7 +71,14 @@ export default class IntersectionObserverArticle extends Component {
     return null;
   }
 
-  componentDidUpdate () {}
+  componentDidUpdate () {
+    const observeSize = !this.node.style.height;
+    if (this.observingSize !== observeSize) {
+      // Only real content can change the height to use for a placeholder.
+      this.observingSize = observeSize;
+      this.props.intersectionObserverWrapper.setSizeObserved(this.node, observeSize);
+    }
+  }
 
   componentWillUnmount () {
     clearTimeout(this.hideTimeout);
