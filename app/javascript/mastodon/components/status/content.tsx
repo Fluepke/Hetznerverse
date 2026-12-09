@@ -103,33 +103,38 @@ export const StatusContent: React.FC<
     ...props.style,
   } as React.CSSProperties;
 
+  const content = (
+    <div
+      {...props}
+      className={classNames(
+        className,
+        classes.root,
+        canCollapse && classes.collapsible,
+        isCollapsed && classes.collapsed,
+      )}
+      ref={onRef}
+      style={style}
+    >
+      {text.trim().length > 0 && (
+        <EmojiHTML
+          className={classes.text}
+          lang={language}
+          htmlString={text}
+          htmlFragment={htmlFragment}
+          extraEmojis={status.emojis}
+          {...htmlHandlers}
+        />
+      )}
+
+      {children}
+    </div>
+  );
+
+  if (!canCollapse) return content;
+
   return (
-    <>
-      <div
-        {...props}
-        className={classNames(
-          className,
-          classes.root,
-          canCollapse && classes.collapsible,
-          isCollapsed && classes.collapsed,
-        )}
-        ref={onRef}
-        style={style}
-      >
-        {text.trim().length > 0 && (
-          <EmojiHTML
-            className={classes.text}
-            lang={language}
-            htmlString={text}
-            htmlFragment={htmlFragment}
-            extraEmojis={status.emojis}
-            {...htmlHandlers}
-          />
-        )}
-
-        {children}
-      </div>
-
+    <div className={classes.collapsibleFrame}>
+      {content}
       {isCollapsed && (
         <Button
           size='sm'
@@ -143,6 +148,6 @@ export const StatusContent: React.FC<
           />
         </Button>
       )}
-    </>
+    </div>
   );
 };

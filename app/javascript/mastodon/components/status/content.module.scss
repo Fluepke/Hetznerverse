@@ -167,9 +167,16 @@
 }
 
 .readMore {
-  width: max-content;
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 2px;
+  max-inline-size: calc(100% - 4px);
 
   &:focus-visible {
     outline-offset: -2px;
   }
+}
+
+.collapsibleFrame {
+  position: relative;
 }
