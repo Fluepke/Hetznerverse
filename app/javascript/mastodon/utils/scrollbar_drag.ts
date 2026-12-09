@@ -53,7 +53,6 @@ export function trackScrollbarDrag() {
       if (drag) deferred.push(update);
       else update();
     },
-    flush,
     dispose() {
       listeners.abort();
       release();

@@ -66,7 +66,7 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
     // @ts-ignore
     const locale = getState().getIn(['meta', 'locale']);
 
-    // @ts-expect-error
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
     let pollingId;
 
     /** @param {() => void} update */
@@ -77,37 +77,38 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
 
     /**
      * @param {FallbackFunction} fallback
+     * @param {number} delay
      */
+    const scheduleFallback = (fallback, delay) => {
+      const timer = setTimeout(() => {
+        applyWhenScrollbarIdle(() => {
+          if (pollingId !== timer) return;
 
-    const useFallback = async fallback => {
-      await fallback(dispatch, getState);
-      // eslint-disable-next-line react-hooks/rules-of-hooks -- this is not a react hook
-      pollingId = setTimeout(() => useFallback(fallback), 20000 + randomUpTo(20000));
+          void fallback(dispatch, getState).then(() => {
+            if (pollingId === timer) scheduleFallback(fallback, 20000 + randomUpTo(20000));
+          });
+        });
+      }, delay);
+      pollingId = timer;
     };
 
     return {
       onConnect() {
-        scrollbar?.flush();
-        dispatch(connectTimeline(timelineId));
+        clearTimeout(pollingId);
+        pollingId = undefined;
 
-        // @ts-expect-error
-        if (pollingId) {
-          // @ts-ignore
-          clearTimeout(pollingId); pollingId = null;
-        }
-
-        if (options.fillGaps) {
-          dispatch(options.fillGaps());
-        }
+        applyWhenScrollbarIdle(() => {
+          dispatch(connectTimeline(timelineId));
+          if (options.fillGaps) dispatch(options.fillGaps());
+        });
       },
 
       onDisconnect() {
-        scrollbar?.flush();
-        dispatch(disconnectTimeline({ timeline: timelineId }));
+        applyWhenScrollbarIdle(() => dispatch(disconnectTimeline({ timeline: timelineId })));
 
         if (options.fallback) {
-          // @ts-expect-error
-          pollingId = setTimeout(() => useFallback(options.fallback), randomUpTo(40000));
+          clearTimeout(pollingId);
+          scheduleFallback(options.fallback, randomUpTo(40000));
         }
       },
 

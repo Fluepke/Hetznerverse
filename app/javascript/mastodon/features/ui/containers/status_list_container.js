@@ -41,7 +41,10 @@ const makeGetStatusIds = (pending = false) => createSelector([
 
 const makeMapStateToProps = () => {
   const getStatusIds = makeGetStatusIds();
-  const getPendingStatusIds = makeGetStatusIds(true);
+  const getPendingCount = createSelector(
+    [makeGetStatusIds(true)],
+    (ids) => ids.count(id => !isNonStatusId(id)),
+  );
   const getLastId = createSelector(
     [(state, type) => state.getIn(['timelines', type, 'items'])],
     items => items?.findLast(id => !isNonStatusId(id)),
@@ -60,7 +63,7 @@ const makeMapStateToProps = () => {
     isLoading: state.getIn(['timelines', timelineId, 'isLoading'], initialLoadingState),
     isPartial: state.getIn(['timelines', timelineId, 'isPartial'], false),
     hasMore:   state.getIn(['timelines', timelineId, 'hasMore']),
-    numPending: getPendingStatusIds(state, timelineId).size,
+    numPending: getPendingCount(state, timelineId),
   });
 
   return mapStateToProps;
