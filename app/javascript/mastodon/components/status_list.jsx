@@ -132,7 +132,7 @@ export default class StatusList extends ImmutablePureComponent {
     ) : null;
 
     return (
-      <ScrollableList {...other} keyedChildren showLoading={showLoading} onLoadMore={onLoadMore && this.handleLoadOlder} ref={this.setRef}>
+      <ScrollableList {...other} timelineId={timelineId} keyedChildren showLoading={showLoading} onLoadMore={onLoadMore && this.handleLoadOlder} ref={this.setRef}>
         {scrollableContent}
       </ScrollableList>
     );

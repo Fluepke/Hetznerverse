@@ -15,8 +15,47 @@ export function getHomeScrollbarDrag(getState: GetState) {
   return homeScrollbarDrags.get(getState);
 }
 
-// The document scrollbar may consume pointer events (for example with an
-// overlay scrollbar). Only defer when the browser reports a press in its gutter.
+function isHomeScrollbarPress({ target, clientX, clientY }: PointerEvent) {
+  const root = document.documentElement;
+  if (target === root) {
+    return (
+      root.clientWidth < window.innerWidth &&
+      (clientX < root.clientLeft ||
+        clientX >= root.clientLeft + root.clientWidth)
+    );
+  }
+
+  if (!(target instanceof HTMLElement) || target.dataset.timeline !== 'home')
+    return false;
+
+  const rect = target.getBoundingClientRect();
+  const contentLeft = rect.left + target.clientLeft;
+  const contentRight = contentLeft + target.clientWidth;
+  const contentTop = rect.top + target.clientTop;
+  if (
+    (clientX >= contentLeft && clientX < contentRight) ||
+    clientY < contentTop ||
+    clientY >= contentTop + target.clientHeight ||
+    target.scrollHeight <= target.clientHeight
+  )
+    return false;
+
+  // A classic vertical scrollbar sits between the client area and a border.
+  const style = getComputedStyle(target);
+  const innerLeft = rect.left + Number.parseFloat(style.borderLeftWidth);
+  const innerRight = rect.right - Number.parseFloat(style.borderRightWidth);
+  return (
+    (contentLeft - innerLeft >= 1 &&
+      clientX >= innerLeft &&
+      clientX < contentLeft) ||
+    (innerRight - contentRight >= 1 &&
+      clientX >= contentRight &&
+      clientX < innerRight)
+  );
+}
+
+// Some scrollbars consume pointer events. Defer when the browser reports a
+// press in the document gutter or a Home column's vertical scrollbar.
 export function trackHomeScrollbarDrag(getState: GetState) {
   const listeners = new AbortController();
   const deferred: ((() => void) | DeferredPosts)[] = [];
@@ -44,15 +83,11 @@ export function trackHomeScrollbarDrag(getState: GetState) {
   window.addEventListener(
     'pointerdown',
     (event) => {
-      const root = document.documentElement;
       if (
         !event.isTrusted ||
         event.pointerType !== 'mouse' ||
         event.button !== 0 ||
-        event.target !== root ||
-        root.clientWidth >= window.innerWidth ||
-        (event.clientX >= root.clientLeft &&
-          event.clientX < root.clientLeft + root.clientWidth)
+        !isHomeScrollbarPress(event)
       )
         return;
 

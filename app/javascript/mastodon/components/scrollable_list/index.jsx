@@ -38,6 +38,7 @@ class ScrollableList extends PureComponent {
   static propTypes = {
     keyedChildren: PropTypes.bool,
     scrollKey: PropTypes.string.isRequired,
+    timelineId: PropTypes.string,
     locationKey: PropTypes.string,
     onLoadMore: PropTypes.func,
     onLoadPending: PropTypes.func,
@@ -475,7 +476,7 @@ class ScrollableList extends PureComponent {
   });
 
   render () {
-    const { children, keyedChildren, scrollKey, locationKey, className, trackScroll, bindToDocument, showLoading, isLoading, hasMore, numPending, prepend, alwaysPrepend, append, footer, emptyMessage, onLoadMore, noSnippet } = this.props;
+    const { children, keyedChildren, scrollKey, timelineId, locationKey, className, trackScroll, bindToDocument, showLoading, isLoading, hasMore, numPending, prepend, alwaysPrepend, append, footer, emptyMessage, onLoadMore, noSnippet } = this.props;
     const { fullscreen, cachedMediaWidth } = this.state;
     const canPage = !!(hasMore && onLoadMore);
     const saveHeightKey = trackScroll ? `${locationKey}:${scrollKey}` : null;
@@ -487,7 +488,7 @@ class ScrollableList extends PureComponent {
 
     if (showLoading) {
       scrollableArea = (
-        <Scrollable ref={this.setRef} data-nosnippet={noSnippet}>
+        <Scrollable ref={this.setRef} data-timeline={timelineId} data-nosnippet={noSnippet}>
           {prepend}
 
           <ItemList isLoading />
@@ -497,7 +498,7 @@ class ScrollableList extends PureComponent {
       );
     } else if (isLoading || articles?.length > 0 || numPending > 0 || hasMore || !emptyMessage) {
       scrollableArea = (
-        <Scrollable fullscreen={fullscreen} ref={this.setRef} data-nosnippet={noSnippet}>
+        <Scrollable fullscreen={fullscreen} ref={this.setRef} data-timeline={timelineId} data-nosnippet={noSnippet}>
           {prepend}
 
           <ItemList ref={this.setListRef} className={className}>
@@ -515,7 +516,7 @@ class ScrollableList extends PureComponent {
       );
     } else {
       scrollableArea = (
-        <Scrollable fullscreen={fullscreen} ref={this.setRef} data-nosnippet={noSnippet}>
+        <Scrollable fullscreen={fullscreen} ref={this.setRef} data-timeline={timelineId} data-nosnippet={noSnippet}>
           {alwaysPrepend && prepend}
 
           <div className='empty-column-indicator'>
