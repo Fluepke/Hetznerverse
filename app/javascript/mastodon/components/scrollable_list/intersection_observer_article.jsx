@@ -64,6 +64,7 @@ export default class IntersectionObserverArticle extends Component {
 
     if (height && this.node.style.height !== height) {
       // Reserve the article's height before React replaces its contents.
+      if (!this.node.style.height) this.props.intersectionObserverWrapper.captureScrollOffset();
       this.node.style.height = height;
     }
 

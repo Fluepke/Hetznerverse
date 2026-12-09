@@ -18,6 +18,7 @@ class IntersectionObserverWrapper {
   hideBatches = new Set();
 
   connect (options, trackIntersections) {
+    this.scrollRoot = options.root;
     const intersecting = trackIntersections ? new Set() : null;
     this.intersecting = intersecting;
     const onIntersection = (entries) => {
@@ -54,6 +55,26 @@ class IntersectionObserverWrapper {
   deferHide (batch, hide) {
     batch.callbacks ??= new Set();
     batch.callbacks.add(hide);
+  }
+
+  captureScrollOffset () {
+    const root = this.scrollRoot;
+    if (!root || this.pendingScrollSnapshot) return;
+
+    // Hide callbacks can replace several articles in one React commit.
+    const top = root.scrollTop;
+    if (!top) return;
+
+    const snapshot = { top, height: root.scrollHeight };
+    this.pendingScrollSnapshot = snapshot;
+    queueMicrotask(() => {
+      if (this.pendingScrollSnapshot !== snapshot) return;
+      this.pendingScrollSnapshot = null;
+      // Replacing rendered contents at the same height should not move the column.
+      if (root.scrollHeight === snapshot.height && root.scrollTop !== snapshot.top) {
+        root.scrollTop = snapshot.top;
+      }
+    });
   }
 
   cancelHide (batch, hide) {
@@ -108,6 +129,8 @@ class IntersectionObserverWrapper {
   }
 
   disconnect () {
+    this.scrollRoot = null;
+    this.pendingScrollSnapshot = null;
     for (const batch of this.hideBatches) {
       clearTimeout(batch.timer);
       batch.timer = null;
