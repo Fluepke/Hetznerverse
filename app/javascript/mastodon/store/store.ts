@@ -5,13 +5,15 @@ import {
   HIDE as LOADING_BAR_HIDE,
 } from 'react-redux-loading-bar';
 
-import { HEIGHT_CACHE_SET, HEIGHT_CACHE_SET_MANY } from '../actions/height_cache';
+import {
+  HEIGHT_CACHE_SET,
+  HEIGHT_CACHE_SET_MANY,
+} from '../actions/height_cache';
 import { changeSetting } from '../actions/settings';
 import { rootReducer } from '../reducers';
 import { isDevelopment } from '../utils/environment';
 
 import { errorsMiddleware } from './middlewares/errors';
-import { loadingBarMiddleware } from './middlewares/loading_bar';
 import { soundsMiddleware } from './middlewares/sounds';
 
 export const defaultMiddleware = {
@@ -48,11 +50,6 @@ export const store = configureStore({
   reducer: rootReducer,
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware(defaultMiddleware)
-      .concat(
-        loadingBarMiddleware({
-          promiseTypeSuffixes: ['REQUEST', 'SUCCESS', 'FAIL'],
-        }),
-      )
       .concat(errorsMiddleware)
       .concat(soundsMiddleware()),
 });

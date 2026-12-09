@@ -1,6 +1,5 @@
 import { Record as ImmutableRecord, mergeDeep } from 'immutable';
 
-import { loadingBarReducer } from 'react-redux-loading-bar';
 import { combineReducers } from 'redux-immutable';
 
 import { accountsReducer } from './accounts';
@@ -16,6 +15,7 @@ import filters from './filters';
 import height_cache from './height_cache';
 import history from './history';
 import { listsReducer } from './lists';
+import { loadingBarReducer } from './loading_bar';
 import { markersReducer } from './markers';
 import media_attachments from './media_attachments';
 import meta from './meta';
