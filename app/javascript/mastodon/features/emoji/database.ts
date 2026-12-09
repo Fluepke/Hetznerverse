@@ -13,7 +13,7 @@ import {
   transformCustomEmojiData,
   transformEmojiData,
 } from './normalize';
-import type { CacheKey } from './types';
+import type { CacheKey, UnicodeEmojiData } from './types';
 import { emojiLogger } from './utils';
 
 const loadedLocales = new Set<Locale>();
@@ -140,26 +140,36 @@ export async function loadEmojiByHexcode(
   hexcode: string,
   localeString: string,
 ) {
+  const emojis = await loadEmojisByHexcodes([hexcode], localeString);
+  return emojis.get(hexcode);
+}
+
+export async function loadEmojisByHexcodes(
+  hexcodes: readonly string[],
+  localeString: string,
+) {
+  const emojis = new Map<string, UnicodeEmojiData>();
+  if (!hexcodes.length) return emojis;
+
   const db = await loadDB();
   const locale = await toLoadedLocale(localeString);
-  const result = await db.get(locale, hexcode);
-  if (result) {
-    return result;
-  }
-
-  // If the emoji wasn't found, check if it's a skin tone variant.
-  const skinResult = await db.getFromIndex(
-    locale,
-    'skinHexcodes',
-    IDBKeyRange.only(hexcode),
-  );
-
-  if (!skinResult) {
-    return skinResult;
-  }
-
-  // Reconstruct the full unicode string from the skin tone hexcode.
-  return skinHexcodeToEmoji(hexcode, skinResult);
+  const transaction = db.transaction(locale);
+  const store = transaction.store;
+  const skins = store.index('skinHexcodes');
+  await Promise.all([
+    ...Array.from(new Set(hexcodes), async (hexcode) => {
+      const emoji = await store.get(hexcode);
+      if (emoji) {
+        emojis.set(hexcode, emoji);
+      } else {
+        const baseEmoji = await skins.get(IDBKeyRange.only(hexcode));
+        if (baseEmoji)
+          emojis.set(hexcode, skinHexcodeToEmoji(hexcode, baseEmoji));
+      }
+    }),
+    transaction.done,
+  ]);
+  return emojis;
 }
 
 export async function loadAllUnicodeEmojis(localeString: string) {

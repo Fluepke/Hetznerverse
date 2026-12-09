@@ -6,6 +6,7 @@ import { customEmojiFactory, unicodeEmojiFactory } from '@/testing/factories';
 import {
   putEmojiData,
   loadEmojiByHexcode,
+  loadEmojisByHexcodes,
   testClear,
   testGet,
   putCustomEmojiData,
@@ -195,6 +196,23 @@ describe('emoji database', () => {
       await putEmojiData([], 'en');
       await expect(loadEmojiByHexcode('test', 'en')).resolves.toBeUndefined();
     });
+  });
+
+  test('loads unique base emoji and skin variants while omitting missing keys', async () => {
+    const base = rawEmojiFactory({
+      hexcode: '1F44D',
+      unicode: '👍',
+      skins: [rawEmojiFactory({ hexcode: '1F44D-1F3FD', unicode: '👍🏽' })],
+    });
+    await putEmojiData([base], 'en');
+
+    const results = await loadEmojisByHexcodes(
+      ['1F44D', '1F44D-1F3FD', 'missing', '1F44D-1F3FD'],
+      'en',
+    );
+    expect(results.size).toBe(2);
+    expect(results.get('1F44D')?.unicode).toBe('👍');
+    expect(results.get('1F44D-1F3FD')?.unicode).toBe('👍🏽');
   });
 
   describe('loadLegacyShortcodesByShortcode', () => {

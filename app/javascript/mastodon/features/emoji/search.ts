@@ -3,7 +3,7 @@ import type { ArrayValues, KeysOfUnion } from 'type-fest';
 
 import {
   loadCustomEmojiKeys,
-  loadEmojiByHexcode,
+  loadEmojisByHexcodes,
   rawSearch,
   searchCustomEmojisByShortcodes,
 } from './database';
@@ -128,10 +128,17 @@ export async function search({
 
     // Score based on legacy shortcodes, using the higher score if there's a match.
     signal?.throwIfAborted();
+    const otherEmojis = await loadEmojisByHexcodes(
+      shortcodeResults
+        .map(({ hexcode }) => hexcode)
+        .filter((hexcode) => !resultMap.has(hexcode)),
+      locale,
+    );
+    signal?.throwIfAborted();
     for (const shortcodeResult of shortcodeResults) {
       const emoji =
         resultMap.get(shortcodeResult.hexcode) ??
-        (await loadEmojiByHexcode(shortcodeResult.hexcode, locale));
+        otherEmojis.get(shortcodeResult.hexcode);
       if (!emoji || !('hexcode' in emoji)) {
         continue;
       }
