@@ -7,7 +7,6 @@ import {
 } from '@/mastodon/store/typed_functions';
 import { createLimitedCache } from '@/mastodon/utils/cache';
 
-import { search } from './search';
 import { emojiLogger } from './utils';
 
 const log = emojiLogger('picker');
@@ -45,6 +44,8 @@ export async function emojiMartSearch({
       return cachedResult;
     }
 
+    const { search } = await import('./search');
+    signal?.throwIfAborted();
     const results = await search({
       query,
       locale,
