@@ -29,7 +29,7 @@ import {
 } from '@/mastodon/components/menu';
 import { StatusContent } from '@/mastodon/components/status/content';
 import { StatusHeaderAuthors } from '@/mastodon/components/status/header';
-import { useStatusHandlers } from '@/mastodon/components/status/hooks';
+import { useStatusNavigation } from '@/mastodon/components/status/hooks';
 import { StatusReplyIcon } from '@/mastodon/components/status/icons';
 import { statusLink } from '@/mastodon/components/status/utils';
 import { useAccountStatus } from '@/mastodon/hooks/useStatus';
@@ -126,7 +126,7 @@ export const Conversation: React.FC<{
     dispatch(markConversationRead(id));
   }, [dispatch, id]);
 
-  const { onOpenCallback } = useStatusHandlers({
+  const { onOpenCallback } = useStatusNavigation({
     status: lastStatus,
     contextType: 'detailed',
   });

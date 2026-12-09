@@ -53,7 +53,7 @@ import { Skeleton } from '../skeleton';
 import {
   onStatusLinksDisabled,
   useStatusContext,
-  useStatusHandlers,
+  useStatusNavigation,
 } from './hooks';
 import { StatusImage, StatusImageGrid } from './image';
 import classes from './quote.module.scss';
@@ -115,7 +115,7 @@ export const QuotedStatus: React.FC<{
   const { contextType, variant } = useStatusContext();
   const lazyAvatar = variant === 'feed';
 
-  const { onOpenClick } = useStatusHandlers({
+  const { onOpenClick } = useStatusNavigation({
     status,
     contextType,
   });

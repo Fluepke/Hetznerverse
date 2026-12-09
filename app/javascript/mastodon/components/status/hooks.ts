@@ -40,7 +40,7 @@ import {
   PERMISSION_MANAGE_FEDERATION,
   PERMISSION_MANAGE_USERS,
 } from '@/mastodon/permissions';
-import { selectStatusFilters } from '@/mastodon/selectors/filters';
+import type { selectStatusFilters } from '@/mastodon/selectors/filters';
 import type {
   StatusConditions,
   StatusInteractionsAllowed,
@@ -120,48 +120,14 @@ interface StatusHandlerOptions {
   onOpen?: () => void;
 }
 
-export function useStatusHandlers(options: StatusHandlerOptions) {
-  const filterResult = useAppSelector((state) =>
-    selectStatusFilters(state, options.status?.id, options.contextType),
-  );
-  return useStatusHandlersWithFilters(options, filterResult);
-}
-
-export function useStatusHandlersWithFilters(
-  { status, contextType, onOpen }: StatusHandlerOptions,
-  { filters, filterAction }: ReturnType<typeof selectStatusFilters>,
-) {
-  const [showDespiteFilter, { onToggle: onFilterToggle }] = useToggle(false);
-
-  const dispatch = useAppDispatch();
-  const statusId = status?.id;
-
-  // Display handlers
-  const onToggleHidden = useCallback(() => {
-    if (!status) {
-      return;
-    }
-    if (!filterAction || showDespiteFilter) {
-      dispatch(toggleStatusSpoilers(status.id));
-    }
-
-    if (!status.hidden || !status.spoiler_text) {
-      onFilterToggle();
-    }
-  }, [dispatch, filterAction, onFilterToggle, showDespiteFilter, status]);
-
-  // Interaction handlers
-  const handlerFactory = useStatusInteractionFactory(statusId, contextType);
-
-  const accountId = status?.account.id;
-  const onMention = useCallback(() => {
-    dispatch(mentionComposeById(accountId));
-  }, [dispatch, accountId]);
-
-  // Navigation handlers
+export function useStatusNavigation({
+  status,
+  contextType,
+  onOpen,
+}: StatusHandlerOptions) {
   const history = useHistory();
 
-  const onOpenCallback = useCallback(
+  const openStatus = useCallback(
     (newTab = false) => {
       if (onOpen || !status) {
         onOpen?.();
@@ -211,15 +177,15 @@ export function useStatusHandlersWithFilters(
       event.preventDefault();
 
       if (event.button === 0 && !(event.ctrlKey || event.metaKey)) {
-        onOpenCallback();
+        openStatus();
       } else if (
         event.button === 1 ||
         (event.button === 0 && (event.ctrlKey || event.metaKey))
       ) {
-        onOpenCallback(true);
+        openStatus(true);
       }
     },
-    [contextType, onOpenCallback],
+    [contextType, openStatus],
   );
 
   const acct = status?.account.acct;
@@ -228,6 +194,50 @@ export function useStatusHandlersWithFilters(
       history.push(`/@${acct}`);
     }
   }, [history, acct]);
+
+  const onOpenCallback = useCallback(() => {
+    openStatus();
+  }, [openStatus]);
+
+  return { onOpenClick, onOpenCallback, onOpenProfile };
+}
+
+export function useStatusHandlersWithFilters(
+  { status, contextType, onOpen }: StatusHandlerOptions,
+  { filters, filterAction }: ReturnType<typeof selectStatusFilters>,
+) {
+  const [showDespiteFilter, { onToggle: onFilterToggle }] = useToggle(false);
+
+  const dispatch = useAppDispatch();
+  const statusId = status?.id;
+
+  // Display handlers
+  const onToggleHidden = useCallback(() => {
+    if (!status) {
+      return;
+    }
+    if (!filterAction || showDespiteFilter) {
+      dispatch(toggleStatusSpoilers(status.id));
+    }
+
+    if (!status.hidden || !status.spoiler_text) {
+      onFilterToggle();
+    }
+  }, [dispatch, filterAction, onFilterToggle, showDespiteFilter, status]);
+
+  // Interaction handlers
+  const handlerFactory = useStatusInteractionFactory(statusId, contextType);
+
+  const accountId = status?.account.id;
+  const onMention = useCallback(() => {
+    dispatch(mentionComposeById(accountId));
+  }, [dispatch, accountId]);
+
+  const { onOpenClick, onOpenCallback, onOpenProfile } = useStatusNavigation({
+    status,
+    contextType,
+    onOpen,
+  });
 
   const lang = status?.translation?.language ?? status?.language;
   const onOpenMedia = useCallback(() => {
@@ -272,9 +282,7 @@ export function useStatusHandlersWithFilters(
       onOpenClick,
       onFilterToggle,
       onMention,
-      onOpenCallback: () => {
-        onOpenCallback();
-      },
+      onOpenCallback,
       onOpenMedia,
       onOpenProfile,
       onToggleHidden,
@@ -299,7 +307,7 @@ export function useStatusHandlersWithFilters(
     ],
   );
 }
-export type StatusHandlers = ReturnType<typeof useStatusHandlers>;
+export type StatusHandlers = ReturnType<typeof useStatusHandlersWithFilters>;
 
 interface StatusIcon {
   icon: React.FC<React.SVGProps<SVGSVGElement>>;
