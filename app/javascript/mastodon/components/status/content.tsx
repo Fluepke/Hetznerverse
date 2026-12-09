@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 import { FormattedMessage } from 'react-intl';
 
@@ -78,14 +78,20 @@ export const StatusContent: React.FC<
   const canCollapse = !!onReadMore && !!collapsible;
   const checkHorizontal = VERTICAL_LANG_CODES.includes(language);
   const [overflowing, setOverflowing] = useState(false);
+  const lastOverflow = useRef(false);
+  const reportOverflow = useCallback((next: boolean) => {
+    if (lastOverflow.current === next) return;
+    lastOverflow.current = next;
+    setOverflowing(next);
+  }, []);
   const onRef = useCallback(
     (node: HTMLDivElement | null) => {
       if (!node || !canCollapse) return undefined;
-      return observeOverflow(node, checkHorizontal, setOverflowing);
+      return observeOverflow(node, checkHorizontal, reportOverflow);
     },
     // Text edits can change the overflow while the capped box stays the same size.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [canCollapse, checkHorizontal, text, htmlFragment],
+    [canCollapse, checkHorizontal, reportOverflow, text, htmlFragment],
   );
 
   const htmlHandlers = useHandlersForStatus(status);
