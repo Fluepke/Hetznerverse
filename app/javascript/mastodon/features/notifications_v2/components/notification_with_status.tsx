@@ -1,6 +1,8 @@
-import { useMemo } from 'react';
+import { useCallback, useContext, useMemo, useState } from 'react';
 
 import classNames from 'classnames';
+
+import { isList } from 'immutable';
 
 import { replyComposeById } from '@/mastodon/actions/compose_typed';
 import { LinkedDisplayName } from '@/mastodon/components/display_name';
@@ -17,6 +19,7 @@ import { getStatusHidden } from 'mastodon/selectors/filters';
 import { useAppSelector, useAppDispatch } from 'mastodon/store';
 
 import type { LabelRenderer } from './notification_group_with_status';
+import { NotificationPlaceholderContext } from './notification_placeholder_context';
 
 export const NotificationWithStatus: React.FC<{
   type: string;
@@ -38,6 +41,27 @@ export const NotificationWithStatus: React.FC<{
   unread,
 }) => {
   const dispatch = useAppDispatch();
+  const isPlaceholder = useContext(NotificationPlaceholderContext);
+  const [hasInteracted, setHasInteracted] = useState(false);
+
+  const compactStatus = useAppSelector((state) => {
+    if (!isPlaceholder || hasInteracted || !statusId) return false;
+
+    const status = state.statuses.get(statusId);
+    if (
+      !status ||
+      status.get('poll') ||
+      status.get('card') ||
+      status.get('quote')
+    )
+      return false;
+
+    const attachments = status.get('media_attachments');
+    return !attachments || (isList(attachments) && attachments.isEmpty());
+  });
+  const retainInteractiveStatus = useCallback(() => {
+    setHasInteracted(true);
+  }, []);
 
   const account = useAppSelector((state) =>
     state.accounts.get(accountIds.at(0) ?? ''),
@@ -99,6 +123,8 @@ export const NotificationWithStatus: React.FC<{
             'notification-ungrouped--direct': isPrivateMention,
           },
         )}
+        onFocus={retainInteractiveStatus}
+        onPointerDown={retainInteractiveStatus}
         tabIndex={0}
       >
         <h2 className='notification-ungrouped__header'>
@@ -113,6 +139,7 @@ export const NotificationWithStatus: React.FC<{
           contextType='notifications'
           withDismiss
           skipPrepend
+          hidden={compactStatus}
           avatarSize={40}
           unfocusable
         />

@@ -15,6 +15,7 @@ import { NotificationFollow } from './notification_follow';
 import { NotificationFollowRequest } from './notification_follow_request';
 import { NotificationMention } from './notification_mention';
 import { NotificationModerationWarning } from './notification_moderation_warning';
+import { NotificationPlaceholderContext } from './notification_placeholder_context';
 import { NotificationPoll } from './notification_poll';
 import { NotificationQuote } from './notification_quote';
 import { NotificationQuotedUpdate } from './notification_quoted_update';
@@ -26,7 +27,8 @@ import { NotificationUpdate } from './notification_update';
 export const NotificationGroup: React.FC<{
   notificationGroup: NotificationGroupModel;
   unread: boolean;
-}> = ({ notificationGroup, unread }) => {
+  hidden?: boolean;
+}> = ({ notificationGroup, unread, hidden = false }) => {
   const dispatch = useAppDispatch();
 
   const accountId = notificationGroup.sampleAccountIds[0];
@@ -159,5 +161,9 @@ export const NotificationGroup: React.FC<{
       return null;
   }
 
-  return <Hotkeys handlers={handlers}>{content}</Hotkeys>;
+  return (
+    <NotificationPlaceholderContext.Provider value={hidden}>
+      <Hotkeys handlers={handlers}>{content}</Hotkeys>
+    </NotificationPlaceholderContext.Provider>
+  );
 };
