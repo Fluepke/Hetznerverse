@@ -42,7 +42,7 @@ import { compareUrls } from '@/mastodon/utils/compare_urls';
 import { Button, IconButton } from '../button';
 import {
   getMediaGalleryClass,
-  getSingleGalleryAspect,
+  getGalleryAspect,
 } from '../media_gallery_layout';
 import { MeasuringArticleContext } from '../scrollable_list/measurement_context';
 
@@ -179,6 +179,8 @@ const MediaAttachments: React.FC<{
 
   const isAudio = isMediaAttachmentOfType(attachment, 'audio');
   const isVideo = isMediaAttachmentOfType(attachment, 'video');
+  const measuring = useContext(MeasuringArticleContext);
+  const deferGallery = measuring && !isAudio && !isVideo;
   const { contextType, registerToggleSensitive } = useStatusContext();
   const { mediaFilters, pictureInPicture, galleryAttachments } = useAppSelector(
     (state) =>
@@ -186,7 +188,7 @@ const MediaAttachments: React.FC<{
         state,
         statusId,
         contextType,
-        !isAudio && !isVideo,
+        !isAudio && !isVideo && !deferGallery,
       ),
   );
 
@@ -341,13 +343,20 @@ const MediaAttachments: React.FC<{
     );
   }
 
-  if (!galleryAttachments) return null;
+  if (!deferGallery && !galleryAttachments) return null;
 
-  const singleGalleryAspect = getSingleGalleryAspect(galleryAttachments);
+  const small = attachment.meta?.small;
+  const singleGalleryAspect =
+    attachmentCount === 1 &&
+    small &&
+    typeof small === 'object' &&
+    'aspect' in small
+      ? getGalleryAspect(small.aspect)
+      : undefined;
   const galleryPlaceholder = (
     <div
       aria-hidden
-      className={getMediaGalleryClass(galleryAttachments.size)}
+      className={getMediaGalleryClass(attachmentCount)}
       style={{
         aspectRatio: singleGalleryAspect ? `${singleGalleryAspect}` : '3 / 2',
       }}
@@ -360,15 +369,18 @@ const MediaAttachments: React.FC<{
       type='gallery'
       aspectRatioForce={attachmentCount === 1}
       measurementFallback={galleryPlaceholder}
+      deferGallery={deferGallery}
     >
-      <MediaGallery
-        media={galleryAttachments}
-        lang={language}
-        height={110}
-        onOpenMedia={handleOpenMedia}
-        visible={showMedia}
-        lazyLoad
-      />
+      {galleryAttachments && (
+        <MediaGallery
+          media={galleryAttachments}
+          lang={language}
+          height={110}
+          onOpenMedia={handleOpenMedia}
+          visible={showMedia}
+          lazyLoad
+        />
+      )}
     </MediaAttachmentWrapper>
   );
 };
@@ -384,6 +396,7 @@ interface MediaAttachmentWrapperProps {
   mediaFilters: string[];
   wrapperRef: React.RefObject<HTMLDivElement | null>;
   measurementFallback?: React.ReactNode;
+  deferGallery?: boolean;
 }
 
 const MediaAttachmentWrapper: React.FC<MediaAttachmentWrapperProps> = ({
@@ -397,9 +410,8 @@ const MediaAttachmentWrapper: React.FC<MediaAttachmentWrapperProps> = ({
   mediaFilters,
   wrapperRef,
   measurementFallback,
+  deferGallery = false,
 }) => {
-  const deferGallery =
-    useContext(MeasuringArticleContext) && measurementFallback !== undefined;
   return (
     <div
       ref={wrapperRef}

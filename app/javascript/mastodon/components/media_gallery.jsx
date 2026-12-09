@@ -19,7 +19,7 @@ import { whenMediaNearViewport } from 'mastodon/utils/media_viewport';
 
 import { autoPlayGif, displayMedia, useBlurhash } from '../initial_state';
 import { IconButton } from './button';
-import { getMediaGalleryClass, getSingleGalleryAspect } from './media_gallery_layout';
+import { getMediaGalleryClass, getGalleryAspect } from './media_gallery_layout';
 import { EyeSlashIcon } from '@phosphor-icons/react';
 
 class Item extends PureComponent {
@@ -343,7 +343,7 @@ class MediaGallery extends PureComponent {
 
     let children;
 
-    const singleAspect = getSingleGalleryAspect(media);
+    const singleAspect = media.size === 1 ? getGalleryAspect(media.getIn([0, 'meta', 'small', 'aspect'])) : undefined;
     const style = { aspectRatio: singleAspect ? `${singleAspect}` : '3 / 2' };
 
     const size     = media.size;

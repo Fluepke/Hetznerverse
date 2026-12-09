@@ -1,10 +1,4 @@
-import type { MediaAttachment } from '@/mastodon/models/status';
-
-export function getSingleGalleryAspect(
-  media: Pick<Immutable.List<MediaAttachment>, 'size' | 'getIn'>,
-) {
-  if (media.size !== 1) return undefined;
-  const aspect = media.getIn([0, 'meta', 'small', 'aspect']);
+export function getGalleryAspect(aspect: unknown) {
   return typeof aspect === 'number' || typeof aspect === 'string'
     ? aspect
     : undefined;
