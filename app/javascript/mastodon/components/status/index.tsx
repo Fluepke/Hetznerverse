@@ -73,6 +73,24 @@ const selectStatusReblog = createAppSelector(
 const contextSensitiveHtml =
   /<\/?(?:html|head|body|table|tbody|thead|tfoot|tr|td|th|caption|colgroup|col|template|select|optgroup|option|noscript)\b/i;
 
+// Posts give up their content tree offscreen. Keep a bounded set of the
+// detached, read-only fragments used by the renderer and screen reader label.
+const statusHtmlFragments = new Map<string, DocumentFragment>();
+const statusHtmlFragmentLimit = 128;
+
+function getStatusHtmlFragment(html: string) {
+  const cached = statusHtmlFragments.get(html);
+  if (cached) return cached;
+
+  const fragment = parseHtmlFragment(html);
+  if (statusHtmlFragments.size === statusHtmlFragmentLimit) {
+    const oldest = statusHtmlFragments.keys().next();
+    if (!oldest.done) statusHtmlFragments.delete(oldest.value);
+  }
+  statusHtmlFragments.set(html, fragment);
+  return fragment;
+}
+
 export const Status = memo(function Status({
   id,
   muted,
@@ -112,7 +130,7 @@ export const Status = memo(function Status({
       originalHtml &&
       statusContent === originalHtml &&
       !contextSensitiveHtml.test(originalHtml)
-        ? parseHtmlFragment(originalHtml)
+        ? getStatusHtmlFragment(originalHtml)
         : undefined,
     [hidden, originalHtml, status?.hidden, statusContent],
   );
