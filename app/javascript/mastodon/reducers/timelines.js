@@ -43,7 +43,7 @@ const initialTimeline = ImmutableMap({
   items: ImmutableList(),
 });
 
-// Reuse membership checks across inserts without retaining old lists.
+// Reuse membership checks without retaining old lists.
 const indexedTimelineIds = new WeakMap();
 const minIndexedTimelineSize = 100;
 
@@ -223,11 +223,19 @@ const updateTimeline = (state, timeline, statusId, usePendingItems) => {
 };
 
 const deleteStatus = (state, id, references, exclude_account = null) => {
-  const deleted = new Set([id, ...references]);
+  const deletedIds = [id, ...references];
+  const deleted = new Set(deletedIds);
   const removeDeleted = list => {
-    if (deleted.size === 1 && !list.includes(id)) return list;
+    const index = indexedTimelineIds.get(list);
+    if (index ? !deletedIds.some(statusId => index.has(statusId)) : deleted.size === 1 && !list.includes(id)) {
+      return list;
+    }
+
     const remaining = list.filterNot(item => deleted.has(item));
-    return remaining.size === list.size ? list : remaining;
+    if (remaining.size === list.size) return list;
+
+    if (index) indexedTimelineIds.set(remaining, index.subtract(deleted));
+    return remaining;
   };
 
   state.keySeq().forEach(timeline => {
