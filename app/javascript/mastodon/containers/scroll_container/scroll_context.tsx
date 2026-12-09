@@ -55,6 +55,7 @@ export const ScrollContext: React.FC<ScrollContextProps> = ({
 }) => {
   const location = useLocation<LocationState>();
   const history = useHistory<LocationState>();
+  const [stateStorage] = useState(() => new SessionStorage());
 
   /**
    * Keep the current location in a mutable ref so that ScrollBehavior's
@@ -75,7 +76,7 @@ export const ScrollContext: React.FC<ScrollContextProps> = ({
     (): ScrollBehaviorInstance =>
       new ScrollBehavior({
         addNavigationListener: history.listen.bind(history),
-        stateStorage: new SessionStorage(),
+        stateStorage,
         getCurrentLocation: () =>
           currentLocationRef.current as unknown as LocationBase,
         shouldUpdateScroll: (
@@ -100,14 +101,20 @@ export const ScrollContext: React.FC<ScrollContextProps> = ({
     scrollBehavior.updateScroll(prevLocation, location);
   }, [location, prevLocation, scrollBehavior]);
 
-  /**
-   * Stop Scrollbehavior on unmount
-   */
   useEffect(() => {
+    const flushWhenHidden = () => {
+      if (document.visibilityState === 'hidden') stateStorage.flush();
+    };
+    window.addEventListener('pagehide', stateStorage.flush);
+    document.addEventListener('visibilitychange', flushWhenHidden);
+
     return () => {
       scrollBehavior.stop();
+      window.removeEventListener('pagehide', stateStorage.flush);
+      document.removeEventListener('visibilitychange', flushWhenHidden);
+      stateStorage.flush();
     };
-  }, [scrollBehavior]);
+  }, [scrollBehavior, stateStorage]);
 
   /**
    * Provide the app with a way to register separately scrollable
