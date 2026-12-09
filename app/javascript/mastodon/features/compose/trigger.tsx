@@ -18,7 +18,8 @@ import { PenNibIcon, ReadCvLogoIcon } from '@phosphor-icons/react';
 import { isIPad } from '@react-aria/utils';
 
 import type { IconButtonProps } from '@/mastodon/components/button';
-import { IconButton } from '@/mastodon/components/button';
+import { Button, IconButton } from '@/mastodon/components/button';
+import { LoadingIndicator } from '@/mastodon/components/loading_indicator';
 import { useBodyScrollLock } from '@/mastodon/hooks/useBodyScrollLock';
 import { useConfirmBeforePageClose } from '@/mastodon/hooks/useConfirmBeforePageClose';
 import { useViewportSize } from '@/mastodon/hooks/useViewportSize';
@@ -32,13 +33,36 @@ import {
 import { useAppDispatch, useAppSelector } from '@/mastodon/store';
 import { includeMultiColumnPaths } from '@/mastodon/utils/react_router';
 
+import Bundle from '../ui/components/bundle';
 import { BREAKPOINTS, useBreakpoint } from '../ui/hooks/useBreakpoint';
 
-import { ComposeFormHeader } from './components/header';
-import { ComposeForm } from './form';
+import type { ComposerPanelProps } from './panel';
 import classes from './trigger.module.scss';
 
 const NARROW_HEIGHT = 500;
+const loadComposer = () =>
+  import('./panel').then(({ ComposerPanel }) => ({ default: ComposerPanel }));
+
+const ComposerLoadError: React.FC<{ onRetry: () => void }> = ({ onRetry }) => {
+  const handleRetry = useCallback(() => {
+    onRetry();
+  }, [onRetry]);
+
+  return (
+    <div role='alert'>
+      <FormattedMessage
+        id='bundle_column_error.network.title'
+        defaultMessage='Network error'
+      />
+      <Button onClick={handleRetry} variant='solid' color='accent'>
+        <FormattedMessage
+          id='bundle_column_error.retry'
+          defaultMessage='Try again'
+        />
+      </Button>
+    </div>
+  );
+};
 
 const MINIMIZE: Keyframe[] = [
   { transform: 'translate(0, 0) scale(1)', opacity: 1, offset: 0 },
@@ -257,15 +281,20 @@ export const ComposeButton: React.FC<{
           )}
           onClick={handleMinimizedTextClick}
         >
-          {!isMinimized ? (
-            // Disable autofocus for iPad as it causes scrolling.
-            <ComposeForm
-              autoFocus={!isIPad()}
-              className={classes.composeForm}
-            />
-          ) : (
-            <ComposeFormHeader />
-          )}
+          <Bundle
+            fetchComponent={loadComposer}
+            loading={LoadingIndicator}
+            error={ComposerLoadError}
+            renderDelay={200}
+          >
+            {(ComposerPanel: React.ComponentType<ComposerPanelProps>) => (
+              <ComposerPanel
+                minimized={isMinimized}
+                autoFocus={!isIPad()}
+                className={classes.composeForm}
+              />
+            )}
+          </Bundle>
         </div>
       </ViewTransition>
       <div

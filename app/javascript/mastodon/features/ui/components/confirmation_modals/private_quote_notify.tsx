@@ -5,7 +5,7 @@ import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { PRIVATE_QUOTE_MODAL_ID } from '@/mastodon/actions/compose_typed';
 import { changeSetting } from '@/mastodon/actions/settings';
 import { CheckBox } from '@/mastodon/components/check_box';
-import { submitComposer } from '@/mastodon/reducers/slices/composer';
+import { submitComposer } from '@/mastodon/features/compose/submit';
 import { useAppDispatch } from '@/mastodon/store';
 
 import { ConfirmationModal } from './confirmation_modal';

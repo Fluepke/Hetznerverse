@@ -10,6 +10,7 @@ import {
   ChartBarHorizontalIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react';
+import { length } from 'stringz';
 
 import { addPoll, uploadCompose } from '@/mastodon/actions/compose';
 import { Button, IconButton } from '@/mastodon/components/button';
@@ -22,13 +23,31 @@ import {
 } from '@/mastodon/store';
 
 import classes from '../styles.module.scss';
+import { countableText } from '../util/counter';
 
 import {
   selectComposeAttachments,
-  selectComposeCharsCount,
   selectComposeHasAttachments,
   selectComposeType,
 } from './selectors';
+
+const selectComposeCharsCount = createAppSelector(
+  [
+    (state) => state.server.server.item?.configuration.statuses.max_characters,
+    (state) => state.compose.get('text') as string,
+    (state) =>
+      state.compose.get('spoiler')
+        ? (state.compose.get('spoiler_text') as string)
+        : '',
+  ],
+  (maxChars, text, spoilerText) => {
+    const allText = countableText(text) + spoilerText;
+    return {
+      max: maxChars ?? 500,
+      current: length(allText),
+    };
+  },
+);
 
 export const ComposeFooter: React.FC<{ onEmojiPick: OnEmojiPick }> = ({
   onEmojiPick,

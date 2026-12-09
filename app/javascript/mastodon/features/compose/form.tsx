@@ -9,7 +9,6 @@ import { normalizeKey } from '@/mastodon/components/hotkeys/utils';
 import {
   closeOrMinimizeComposer,
   getComposerTextarea,
-  submitComposer,
 } from '@/mastodon/reducers/slices/composer';
 import { useAppDispatch, useAppSelector } from '@/mastodon/store';
 
@@ -25,6 +24,7 @@ import { ComposeSettingsMenu } from './components/settings';
 import { ComposeTextarea } from './components/textarea';
 import { ComposeVisibility } from './components/visibility';
 import classes from './styles.module.scss';
+import { submitComposer } from './submit';
 
 interface ComposeFormProps {
   autoFocus?: boolean;

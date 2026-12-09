@@ -1,11 +1,7 @@
 import { createSlice, isAction } from '@reduxjs/toolkit';
 import type { PayloadAction } from '@reduxjs/toolkit';
-import { isList } from 'immutable';
-
-import { length } from 'stringz';
 
 import {
-  changeCompose,
   clearComposeSuggestions,
   COMPOSE_DIRECT,
   COMPOSE_FOCUS,
@@ -15,20 +11,13 @@ import {
   COMPOSE_UPLOAD_REQUEST,
   directCompose,
   resetCompose,
-  submitCompose,
 } from '@/mastodon/actions/compose';
 import {
   changeComposeVisibility,
-  PRIVATE_QUOTE_MODAL_ID,
   replyComposeById,
 } from '@/mastodon/actions/compose_typed';
 import { openModal } from '@/mastodon/actions/modal';
 import { REDRAFT } from '@/mastodon/actions/statuses';
-import type {
-  ApiStatusJSON,
-  StatusVisibility,
-} from '@/mastodon/api_types/statuses';
-import { countableText } from '@/mastodon/features/compose/util/counter';
 import {
   createAppSelector,
   createAppThunk,
@@ -158,6 +147,7 @@ export const {
   minimizeComposer,
   requestFocus: requestComposerFocus,
   clearPendingFocus: clearComposerFocusRequest,
+  addError: addComposerError,
   clearErrors: clearComposerErrors,
 } = composerSlice.actions;
 
@@ -322,95 +312,4 @@ export const closeOrMinimizeComposer = createAppThunk(
 export const selectIsMinimized = createAppSelector(
   [(state) => state.composer.displayState],
   (displayState) => displayState === 'minimized',
-);
-
-export const submitComposer = createAppThunk(
-  (
-    arg: undefined | { redirectOnSuccess?: boolean; force?: boolean } = {},
-    { getState, dispatch },
-  ) => {
-    const textareaValue = getComposerTextarea()?.value;
-    if (
-      textareaValue &&
-      (getState().compose.get('text') as string) !== textareaValue
-    ) {
-      dispatch(changeCompose(textareaValue));
-    }
-
-    const { compose, meta, statuses, server, settings } = getState();
-
-    const text =
-      (compose.get('text') as string) + (compose.get('spoiler_text') as string);
-
-    const attachments = compose.get('media_attachments');
-    if (!text.trim() && isList(attachments) && attachments.isEmpty()) {
-      dispatch(composerSlice.actions.addError('empty'));
-    }
-
-    const maxChars =
-      server.server.item?.configuration.statuses.max_characters ?? 500;
-    const textLength = length(countableText(text));
-    if (textLength > maxChars) {
-      dispatch(composerSlice.actions.addError('too-long'));
-    }
-
-    // We need to get a fresh state to detect the dispatched errors.
-    const {
-      composer: { publishErrors },
-    } = getState();
-    if (publishErrors.length > 0) {
-      return;
-    }
-
-    const privacy = compose.get('privacy') as StatusVisibility;
-    const missingAltText = (
-      compose.get('media_attachments') as unknown as Immutable.List<
-        Immutable.Map<string, string>
-      >
-    ).some(
-      (media) =>
-        ['image', 'gifv'].includes(media.get('type') ?? '') &&
-        (media.get('description') ?? '').length === 0,
-    );
-    const me = meta.get('me') as string | null;
-    const quotedStatusId = compose.get('quoted_status_id') as string | null;
-    const quoteToPrivate =
-      !!quotedStatusId &&
-      privacy === 'private' &&
-      statuses.getIn([quotedStatusId, 'account']) !== me &&
-      !settings.getIn(['dismissed_banners', PRIVATE_QUOTE_MODAL_ID]);
-
-    const { force, redirectOnSuccess } = arg;
-
-    if (
-      !!meta.get('missing_alt_text_modal') &&
-      missingAltText &&
-      privacy !== 'direct' &&
-      !force
-    ) {
-      dispatch(
-        openModal({
-          modalType: 'CONFIRM_MISSING_ALT_TEXT',
-          modalProps: {},
-        }),
-      );
-    } else if (quoteToPrivate && !force) {
-      dispatch(
-        openModal({
-          modalType: 'CONFIRM_PRIVATE_QUOTE_NOTIFY',
-          modalProps: {},
-        }),
-      );
-    } else {
-      dispatch(
-        submitCompose((status: ApiStatusJSON) => {
-          if (redirectOnSuccess) {
-            window.location.assign(status.url);
-          }
-
-          dispatch(resetComposer());
-        }),
-      );
-    }
-  },
 );

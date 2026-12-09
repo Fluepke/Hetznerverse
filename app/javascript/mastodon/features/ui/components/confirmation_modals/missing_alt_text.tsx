@@ -4,7 +4,7 @@ import { defineMessages, useIntl } from 'react-intl';
 
 import type { Map as ImmutableMap, List as ImmutableList } from 'immutable';
 
-import { submitComposer } from '@/mastodon/reducers/slices/composer';
+import { submitComposer } from '@/mastodon/features/compose/submit';
 import { openModal } from 'mastodon/actions/modal';
 import type { MediaAttachment } from 'mastodon/models/media_attachment';
 import { useAppDispatch, useAppSelector } from 'mastodon/store';

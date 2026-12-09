@@ -5,7 +5,6 @@ import { throttle } from 'lodash';
 
 import api from '@/mastodon/api';
 import { browserHistory } from '@/mastodon/components/router';
-import { countableText } from '@/mastodon/features/compose/util/counter';
 import { tagHistory } from '@/mastodon/settings';
 import { emojiMartSearch } from '@/mastodon/features/emoji/picker';
 
@@ -184,8 +183,7 @@ export function submitCompose(successCallback) {
     const hasQuote     = !!getState().getIn(['compose', 'quoted_status_id']);
     const spoiler_text = getState().getIn(['compose', 'spoiler']) ? getState().getIn(['compose', 'spoiler_text'], '') : '';
 
-    const fulltext = `${spoiler_text ?? ''}${countableText(statusText ?? '')}`;
-    const hasText = fulltext.trim().length > 0;
+    const hasText = !!(spoiler_text?.trim() || statusText?.trim());
 
     if (!(hasText || media.size !== 0 || (hasQuote && spoiler_text?.length))) {
       dispatch(showAlert({
