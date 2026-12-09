@@ -65,7 +65,10 @@ export const LinkCard: React.FC<{
         <CardBody isDescription>{card.description}</CardBody>
       )}
 
-      <LinkCardAuthors authors={card.authors} lazyLoad={variant !== 'page'} />
+      <LinkCardAuthors
+        authors={card.authors}
+        lazyLoad={lazyLoad || variant === 'thread'}
+      />
     </Card>
   );
 };
