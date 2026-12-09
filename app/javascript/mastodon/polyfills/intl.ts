@@ -1,4 +1,3 @@
-import { shouldPolyfill as shoudPolyfillDurationFormat } from '@formatjs/intl-durationformat/should-polyfill.js';
 // import { shouldPolyfill as shouldPolyfillCanonicalLocales } from '@formatjs/intl-getcanonicallocales/should-polyfill';
 // import { shouldPolyfill as shouldPolyfillLocale } from '@formatjs/intl-locale/should-polyfill';
 // import { shouldPolyfill as shouldPolyfillNumberFormat } from '@formatjs/intl-numberformat/should-polyfill';
@@ -97,16 +96,6 @@ async function loadIntlPluralRulesPolyfills(locale: string) {
   await loadLocaleData();
 }
 
-async function loadIntlDurationFormatPolyfills() {
-  const unsupportedLocale = shoudPolyfillDurationFormat();
-  // This locale is supported
-  if (!unsupportedLocale) {
-    return;
-  }
-  // Load the polyfill 1st BEFORE loading data
-  await import('@formatjs/intl-durationformat/polyfill-force.js');
-}
-
 // async function loadIntlRelativeTimeFormatPolyfill(locale: string) {
 //   const unsupportedLocale = shouldPolyfillIntlRelativeTimeFormat(locale);
 //   // This locale is supported
@@ -138,11 +127,7 @@ export async function loadIntlPolyfills() {
   // Supported in IE11 and most other browsers, not useful
   // await loadIntlDateTimeFormatPolyfill(locale)
 
-  // Both polyfills finish before the application creates any formatters.
-  await Promise.all([
-    loadIntlDurationFormatPolyfills(),
-    loadIntlPluralRulesPolyfills(locale),
-  ]);
+  await loadIntlPluralRulesPolyfills(locale);
 
   // This is not used yet in the codebase yet
   // Supported from Safari 14+

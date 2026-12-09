@@ -6,6 +6,7 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import classNames from 'classnames';
 import { Link } from 'react-router-dom';
 
+import { shouldPolyfill } from '@formatjs/intl-durationformat/should-polyfill.js';
 import { PlayIcon } from '@phosphor-icons/react';
 
 import { revealAccount } from '@/mastodon/actions/accounts_typed';
@@ -206,24 +207,9 @@ const QuotedStatusBody: React.FC<{
       ApiImageAttachmentJSON | ApiGifvAttachmentJSON
     > => attachment.type === 'gifv' || attachment.type === 'image',
   );
-  const duration = useMemo(() => {
-    const duration = mainAttachment?.meta?.original?.duration;
-    if (!duration) {
-      return '';
-    }
-    const locale = document.documentElement.lang;
-    const formatter = new Intl.DurationFormat(locale, {
-      style: 'digital',
-      hoursDisplay: 'auto',
-    });
-
-    const totalSeconds = Math.floor(duration);
-    const hours = Math.floor(totalSeconds / 3600);
-    const minutes = Math.floor((totalSeconds % 3600) / 60);
-    const seconds = totalSeconds % 60;
-
-    return formatter.format({ hours, minutes, seconds });
-  }, [mainAttachment?.meta?.original?.duration]);
+  const duration = useMediaDuration(
+    status.spoilerHtml ? undefined : mainAttachment?.meta?.original?.duration,
+  );
   const sensitive = status.sensitive;
 
   const poll = useAppSelector((state) => state.polls[status.poll ?? '']);
@@ -314,7 +300,7 @@ const QuotedStatusBody: React.FC<{
             id='compose.quote.audio'
             defaultMessage='Audio file {duration}'
             values={{
-              duration: `(${duration})`,
+              duration: duration ? `(${duration})` : '',
             }}
           />
         </div>
@@ -358,6 +344,48 @@ const QuotedStatusBody: React.FC<{
     </>
   );
 };
+
+let durationPolyfill: Promise<boolean> | undefined;
+
+function useMediaDuration(duration: number | undefined) {
+  const [hasFormatter, setHasFormatter] = useState(() => !shouldPolyfill());
+
+  useEffect(() => {
+    if (!duration || hasFormatter) return;
+
+    durationPolyfill ??=
+      import('@formatjs/intl-durationformat/polyfill-force.js')
+        .then(() => true)
+        .catch((error: unknown) => {
+          durationPolyfill = undefined;
+          console.error('Could not load the media duration formatter', error);
+          return false;
+        });
+
+    let active = true;
+    void durationPolyfill.then((loaded) => {
+      if (active && loaded) setHasFormatter(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [duration, hasFormatter]);
+
+  return useMemo(() => {
+    if (!duration || !hasFormatter) return '';
+
+    const formatter = new Intl.DurationFormat(document.documentElement.lang, {
+      style: 'digital',
+      hoursDisplay: 'auto',
+    });
+    const totalSeconds = Math.floor(duration);
+    return formatter.format({
+      hours: Math.floor(totalSeconds / 3600),
+      minutes: Math.floor((totalSeconds % 3600) / 60),
+      seconds: totalSeconds % 60,
+    });
+  }, [duration, hasFormatter]);
+}
 
 const QuotedStatusLink: React.FC<{ status: AccountStatusShape }> = ({
   status,
