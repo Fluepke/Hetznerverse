@@ -40,10 +40,6 @@ export interface StatusContainerProps {
   contextType?: StatusContextType;
   withCounters?: boolean;
   unfocusable?: boolean;
-  getScrollPosition?: () => null | { height: number; top: number };
-  updateScrollBottom?: (snapshot: number) => void;
-  cacheMediaWidth?: (width: number) => void;
-  cachedMediaWidth?: number;
   scrollKey?: string;
   skipPrepend?: boolean;
   avatarSize?: number;

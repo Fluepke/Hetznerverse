@@ -65,10 +65,6 @@ class Notification extends ImmutablePureComponent {
     onToggleHidden: PropTypes.func.isRequired,
     status: ImmutablePropTypes.map,
     intl: PropTypes.object.isRequired,
-    getScrollPosition: PropTypes.func,
-    updateScrollBottom: PropTypes.func,
-    cacheMediaWidth: PropTypes.func,
-    cachedMediaWidth: PropTypes.number,
     unread: PropTypes.bool,
     ...WithRouterPropTypes,
   };
@@ -169,10 +165,6 @@ class Notification extends ImmutablePureComponent {
         withDismiss
         hidden={this.props.hidden}
         contextType='notifications'
-        getScrollPosition={this.props.getScrollPosition}
-        updateScrollBottom={this.props.updateScrollBottom}
-        cachedMediaWidth={this.props.cachedMediaWidth}
-        cacheMediaWidth={this.props.cacheMediaWidth}
         unread={this.props.unread}
       />
     );
@@ -200,10 +192,6 @@ class Notification extends ImmutablePureComponent {
             muted
             withDismiss
             hidden={!!this.props.hidden}
-            getScrollPosition={this.props.getScrollPosition}
-            updateScrollBottom={this.props.updateScrollBottom}
-            cachedMediaWidth={this.props.cachedMediaWidth}
-            cacheMediaWidth={this.props.cacheMediaWidth}
           />
         </div>
       </Hotkeys>
@@ -230,10 +218,6 @@ class Notification extends ImmutablePureComponent {
             muted
             withDismiss
             hidden={this.props.hidden}
-            getScrollPosition={this.props.getScrollPosition}
-            updateScrollBottom={this.props.updateScrollBottom}
-            cachedMediaWidth={this.props.cachedMediaWidth}
-            cacheMediaWidth={this.props.cacheMediaWidth}
           />
         </div>
       </Hotkeys>
@@ -260,10 +244,6 @@ class Notification extends ImmutablePureComponent {
             muted
             withDismiss
             hidden={this.props.hidden}
-            getScrollPosition={this.props.getScrollPosition}
-            updateScrollBottom={this.props.updateScrollBottom}
-            cachedMediaWidth={this.props.cachedMediaWidth}
-            cacheMediaWidth={this.props.cacheMediaWidth}
           />
         </div>
       </Hotkeys>
@@ -295,10 +275,6 @@ class Notification extends ImmutablePureComponent {
             muted
             withDismiss
             hidden={this.props.hidden}
-            getScrollPosition={this.props.getScrollPosition}
-            updateScrollBottom={this.props.updateScrollBottom}
-            cachedMediaWidth={this.props.cachedMediaWidth}
-            cacheMediaWidth={this.props.cacheMediaWidth}
           />
         </div>
       </Hotkeys>
@@ -330,10 +306,6 @@ class Notification extends ImmutablePureComponent {
             muted
             withDismiss
             hidden={this.props.hidden}
-            getScrollPosition={this.props.getScrollPosition}
-            updateScrollBottom={this.props.updateScrollBottom}
-            cachedMediaWidth={this.props.cachedMediaWidth}
-            cacheMediaWidth={this.props.cacheMediaWidth}
           />
         </div>
       </Hotkeys>
@@ -365,10 +337,6 @@ class Notification extends ImmutablePureComponent {
             muted
             withDismiss
             hidden={this.props.hidden}
-            getScrollPosition={this.props.getScrollPosition}
-            updateScrollBottom={this.props.updateScrollBottom}
-            cachedMediaWidth={this.props.cachedMediaWidth}
-            cacheMediaWidth={this.props.cacheMediaWidth}
           />
         </div>
       </Hotkeys>
@@ -406,10 +374,6 @@ class Notification extends ImmutablePureComponent {
             muted
             withDismiss
             hidden={this.props.hidden}
-            getScrollPosition={this.props.getScrollPosition}
-            updateScrollBottom={this.props.updateScrollBottom}
-            cachedMediaWidth={this.props.cachedMediaWidth}
-            cacheMediaWidth={this.props.cacheMediaWidth}
           />
         </div>
       </Hotkeys>

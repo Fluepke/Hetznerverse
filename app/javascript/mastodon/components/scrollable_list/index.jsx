@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import { Children, cloneElement, forwardRef, PureComponent } from 'react';
+import { Children, forwardRef, PureComponent } from 'react';
 
 import { useLocation } from 'react-router-dom';
 
@@ -64,7 +64,6 @@ class ScrollableList extends PureComponent {
 
   state = {
     fullscreen: null,
-    cachedMediaWidth: 250, // Default media/card width using default Mastodon theme
   };
 
   intersectionObserverWrapper = new IntersectionObserverWrapper();
@@ -139,14 +138,6 @@ class ScrollableList extends PureComponent {
     this.handleScroll();
   }
 
-  getScrollPosition = () => {
-    if (this.node && this.getScrollTop() > 0) {
-      return { height: this.getScrollHeight(), top: this.getScrollTop() };
-    } else {
-      return null;
-    }
-  };
-
   getScrollTop = () => {
     return this._getScrollingElement().scrollTop;
   };
@@ -157,12 +148,6 @@ class ScrollableList extends PureComponent {
 
   getClientHeight = () => {
     return this._getScrollingElement().clientHeight;
-  };
-
-  updateScrollBottom = (snapshot) => {
-    const newScrollTop = this.getScrollHeight() - snapshot;
-
-    this.setScrollTop(newScrollTop);
   };
 
   getVisibleAnchorArticle () {
@@ -283,12 +268,6 @@ class ScrollableList extends PureComponent {
     this.anchorFrame = requestAnimationFrame(correct);
   }
 
-  cacheMediaWidth = (width) => {
-    if (width && this.state.cachedMediaWidth !== width) {
-      this.setState({ cachedMediaWidth: width });
-    }
-  };
-
   componentWillUnmount () {
     cancelAnimationFrame(this.anchorFrame);
     cancelAnimationFrame(this.scrollCheckFrame);
@@ -393,25 +372,7 @@ class ScrollableList extends PureComponent {
     this.props.onLoadPending();
   };
 
-  getArticleChild = lruMemoize((cachedMediaWidth) => {
-    const clones = new WeakMap();
-    return (child) => {
-      let clone = clones.get(child);
-      if (!clone) {
-        clone = cloneElement(child, {
-          getScrollPosition: this.getScrollPosition,
-          updateScrollBottom: this.updateScrollBottom,
-          cachedMediaWidth,
-          cacheMediaWidth: this.cacheMediaWidth,
-        });
-        clones.set(child, clone);
-      }
-      return clone;
-    };
-  });
-
-  getArticleElement = lruMemoize((saveHeightKey, cachedMediaWidth) => {
-    const cloneChild = this.getArticleChild(cachedMediaWidth);
+  getArticleElement = lruMemoize((saveHeightKey) => {
     // Keep article props stable when other posts are inserted or removed.
     const articles = new WeakMap();
     return (child) => {
@@ -424,7 +385,7 @@ class ScrollableList extends PureComponent {
             intersectionObserverWrapper={this.intersectionObserverWrapper}
             saveHeightKey={saveHeightKey}
           >
-            {cloneChild(child)}
+            {child}
           </IntersectionObserverArticleContainer>
         );
         articles.set(child, article);
@@ -433,8 +394,8 @@ class ScrollableList extends PureComponent {
     };
   });
 
-  getArticles = lruMemoize((children, saveHeightKey, cachedMediaWidth, keyedChildren) => {
-    const getArticle = this.getArticleElement(saveHeightKey, cachedMediaWidth);
+  getArticles = lruMemoize((children, saveHeightKey, keyedChildren) => {
+    const getArticle = this.getArticleElement(saveHeightKey);
     if (keyedChildren && children) {
       // StatusList supplies a flat list of keyed elements. Keep the cached wrappers.
       return children.map(getArticle);
@@ -445,10 +406,10 @@ class ScrollableList extends PureComponent {
 
   render () {
     const { children, keyedChildren, scrollKey, locationKey, className, trackScroll, showLoading, isLoading, hasMore, numPending, prepend, alwaysPrepend, append, footer, emptyMessage, onLoadMore, noSnippet } = this.props;
-    const { fullscreen, cachedMediaWidth } = this.state;
+    const { fullscreen } = this.state;
     const canPage = !!(hasMore && onLoadMore);
     const saveHeightKey = trackScroll ? `${locationKey}:${scrollKey}` : null;
-    const articles = showLoading ? null : this.getArticles(children, saveHeightKey, cachedMediaWidth, keyedChildren);
+    const articles = showLoading ? null : this.getArticles(children, saveHeightKey, keyedChildren);
 
     const loadMore     = canPage ? <LoadMore visible={!isLoading} onClick={this.handleLoadMore} /> : null;
     const loadPending  = (numPending > 0) ? <LoadPending count={numPending} onClick={this.handleLoadPending} /> : null;
