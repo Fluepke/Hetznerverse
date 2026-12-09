@@ -22,6 +22,15 @@ import { IconButton } from './button';
 import { getMediaGalleryClass, getGalleryAspect } from './media_gallery_layout';
 import { EyeSlashIcon } from '@phosphor-icons/react';
 
+const hasResponsiveWidths = (previewWidth, originalWidth) =>
+  typeof originalWidth === 'number' && typeof previewWidth === 'number';
+
+const hasResponsiveImage = (attachment) =>
+  attachment.get('type') === 'image' && hasResponsiveWidths(
+    attachment.getIn(['meta', 'small', 'width']),
+    attachment.getIn(['meta', 'original', 'width']),
+  );
+
 class Item extends PureComponent {
 
   static propTypes = {
@@ -154,7 +163,7 @@ class Item extends PureComponent {
       const originalUrl   = attachment.get('url');
       const originalWidth = attachment.getIn(['meta', 'original', 'width']);
 
-      const hasSize = typeof originalWidth === 'number' && typeof previewWidth === 'number';
+      const hasSize = hasResponsiveWidths(previewWidth, originalWidth);
 
       const srcSet = hasSize ? `${originalUrl} ${originalWidth}w, ${previewUrl} ${previewWidth}w` : null;
       let sizes;
@@ -309,7 +318,9 @@ class MediaGallery extends PureComponent {
   measuringWidth = false;
 
   updateWidthTracking () {
-    const measureWidth = !this.props.lazyLoad || !supportsAutoSizes || Boolean(this.props.cacheWidth);
+    const { cacheWidth, lazyLoad, media } = this.props;
+    const measureWidth = Boolean(cacheWidth) ||
+      ((!lazyLoad || !supportsAutoSizes) && media.some(hasResponsiveImage));
     if (measureWidth === this.measuringWidth) return;
     this.measuringWidth = measureWidth;
 
