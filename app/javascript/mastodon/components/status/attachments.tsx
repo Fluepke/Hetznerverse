@@ -23,6 +23,7 @@ import { CollectionPreviewCard } from '@/mastodon/features/collections/component
 import { useExpandedStatus } from '@/mastodon/hooks/useStatus';
 import { displayMedia } from '@/mastodon/initial_state';
 import type {
+  ExpandedStatusShape,
   MediaAttachment,
   MediaAttachmentShape,
 } from '@/mastodon/models/status';
@@ -49,18 +50,19 @@ export const StatusAttachments: React.FC<{
   statusId: string;
 }> = ({ statusId }) => {
   const status = useExpandedStatus(statusId);
+  return status ? <StatusAttachmentContent status={status} /> : null;
+};
 
-  if (!status) {
-    return null;
-  }
-
+export const StatusAttachmentContent: React.FC<{
+  status: ExpandedStatusShape;
+}> = ({ status }) => {
   const attachment = status.media_attachments[0];
   if (attachment) {
     // Extra div wrapper for issue in Chromium browsers where flexbox overrides the aspect ratio.
     return (
       <div>
         <MediaAttachments
-          statusId={statusId}
+          statusId={status.id}
           accountId={status.account.id}
           statusHidden={status.hidden && !!status.spoiler_text}
           sensitive={status.sensitive}

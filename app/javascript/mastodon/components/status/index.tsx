@@ -20,7 +20,7 @@ import { Hotkeys } from '../hotkeys';
 import { Poll } from '../poll';
 
 import { StatusActionBar } from './action_bar';
-import { StatusAttachments } from './attachments';
+import { StatusAttachmentContent } from './attachments';
 import { StatusContent } from './content';
 import { StatusHashtagBar } from './hashtag_bar';
 import { computeHashtagBarForStatus } from './hashtag_utils';
@@ -157,6 +157,7 @@ export const Status = memo(function Status({
   // Handlers
   const statusHandlers = useStatusHandlers({ status, contextType, onOpen });
   const {
+    filters,
     isFiltered,
     showDespiteFilter,
     onFilterToggle,
@@ -253,12 +254,15 @@ export const Status = memo(function Status({
         >
           <TranslateButton status={status} onTranslate={onTranslate} />
 
-          <StatusWarning
-            statusId={status.id}
-            dismissedFilter={showDespiteFilter}
-            onFilterToggle={onFilterToggle}
-            wrapperId={contentWrapperId}
-          />
+          {(isFiltered || !!status.spoiler_text) && (
+            <StatusWarning
+              status={status}
+              filterWarning={isFiltered ? filters : undefined}
+              dismissedFilter={showDespiteFilter}
+              onFilterToggle={onFilterToggle}
+              wrapperId={contentWrapperId}
+            />
+          )}
 
           <div
             className={classNames(
@@ -287,7 +291,11 @@ export const Status = memo(function Status({
                 />
               )}
 
-              <StatusAttachments statusId={status.id} />
+              {(status.media_attachments.length > 0 ||
+                status.card ||
+                status.tagged_collections.length > 0) && (
+                <StatusAttachmentContent status={status} />
+              )}
 
               {status.quote && (
                 <StatusQuote {...status.quote} parentId={status.id} />

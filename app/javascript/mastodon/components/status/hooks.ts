@@ -121,7 +121,7 @@ export function useStatusHandlers({
   contextType?: StatusContextType;
   onOpen?: () => void;
 }) {
-  const { filterAction } = useAppSelector((state) =>
+  const { filters, filterAction } = useAppSelector((state) =>
     selectStatusFilters(state, status?.id, contextType),
   );
   const [showDespiteFilter, { onToggle: onFilterToggle }] = useToggle(false);
@@ -227,9 +227,10 @@ export function useStatusHandlers({
     if (!statusId) return;
 
     dispatch((dispatch, getState) => {
-      const media = getState().statuses.getIn([statusId, 'media_attachments']) as
-        | Immutable.List<MediaAttachment>
-        | undefined;
+      const media = getState().statuses.getIn([
+        statusId,
+        'media_attachments',
+      ]) as Immutable.List<MediaAttachment> | undefined;
       const attachment = media?.first();
       if (!attachment) return;
 
@@ -237,7 +238,12 @@ export function useStatusHandlers({
         dispatch(
           openModal({
             modalType: 'VIDEO',
-            modalProps: { statusId, media: attachment, lang, options: { startTime: 0 } },
+            modalProps: {
+              statusId,
+              media: attachment,
+              lang,
+              options: { startTime: 0 },
+            },
           }),
         );
       } else {
@@ -253,6 +259,7 @@ export function useStatusHandlers({
 
   return useMemo(
     () => ({
+      filters,
       isFiltered: !!filterAction,
       showDespiteFilter,
       onOpenClick,
@@ -272,6 +279,7 @@ export function useStatusHandlers({
     }),
     [
       filterAction,
+      filters,
       handlerFactory,
       onFilterToggle,
       onMention,

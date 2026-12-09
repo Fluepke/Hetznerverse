@@ -8,9 +8,9 @@ import {
   toggleStatusSpoilers,
   toggleThreadCWs,
 } from '@/mastodon/actions/statuses';
+import type { StatusShape } from '@/mastodon/models/status';
 import { selectHasAnyRelations } from '@/mastodon/selectors/contexts';
-import { selectStatusFilters } from '@/mastodon/selectors/filters';
-import { selectPlainStatus } from '@/mastodon/selectors/statuses';
+import type { FilterShape } from '@/mastodon/selectors/filters';
 import {
   useAppDispatch,
   useAppSelector,
@@ -24,18 +24,25 @@ import { useStatusContext } from './hooks';
 import classes from './styles.module.scss';
 
 export const StatusWarning: React.FC<{
-  statusId: string;
+  status: Pick<
+    StatusShape,
+    'id' | 'hidden' | 'spoilerHtml' | 'translation' | 'emojis'
+  >;
+  filterWarning?: FilterShape[];
   dismissedFilter: boolean;
   onFilterToggle: () => void;
   wrapperId?: string;
-}> = ({ statusId, dismissedFilter, onFilterToggle, wrapperId }) => {
+}> = ({
+  status,
+  filterWarning,
+  dismissedFilter,
+  onFilterToggle,
+  wrapperId,
+}) => {
   const { contextType } = useStatusContext();
-  const { filters, filterAction } = useAppSelector((state) =>
-    selectStatusFilters(state, statusId, contextType),
-  );
   const intl = useIntl();
-
-  const status = useAppSelector((state) => selectPlainStatus(state, statusId));
+  const statusId = status.id;
+  const spoilerText = status.translation?.spoilerHtml ?? status.spoilerHtml;
 
   const dispatch = useAppDispatch();
   const onToggleCW = useCallback(() => {
@@ -43,21 +50,17 @@ export const StatusWarning: React.FC<{
   }, [dispatch, statusId]);
 
   const hasAnyReplies = useAppSelector((state) =>
-    selectHasAnyRelations(state, statusId),
+    contextType === 'detailed' && !!spoilerText
+      ? selectHasAnyRelations(state, statusId)
+      : false,
   );
   const onToggleThreadCWs = useCallback(() => {
     dispatch(toggleThreadCWs(statusId));
   }, [dispatch, statusId]);
 
-  if (!status || (!filterAction && !status.spoiler_text)) {
-    return null;
-  }
-
-  const spoilerText = status.translation?.spoilerHtml ?? status.spoilerHtml;
-
   return (
     <>
-      {!!filterAction && (
+      {filterWarning && (
         <StatusWarningDisplay
           hidden={dismissedFilter}
           onToggle={onFilterToggle}
@@ -67,13 +70,13 @@ export const StatusWarning: React.FC<{
             id='filter_warning.matches_filter'
             defaultMessage='Matches filter “<span>{title}</span>”'
             values={{
-              title: intl.formatList(filters.map(({ title }) => title)),
+              title: intl.formatList(filterWarning.map(({ title }) => title)),
               span: (chunks) => <span>{chunks}</span>,
             }}
           />
         </StatusWarningDisplay>
       )}
-      {!!spoilerText && (!filterAction || dismissedFilter) && (
+      {!!spoilerText && (!filterWarning || dismissedFilter) && (
         <StatusWarningDisplay
           hidden={!status.hidden}
           onToggle={onToggleCW}

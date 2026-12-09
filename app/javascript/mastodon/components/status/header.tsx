@@ -90,11 +90,6 @@ export const StatusHeader: React.FC<StatusHeaderProps> = ({
 export const StatusHeaderAuthors: React.FC<
   Pick<StatusHeaderProps, 'status'> & { className?: string; handleId?: string }
 > = ({ status, className, handleId }) => {
-  const currentAccountId = useCurrentAccountId();
-  const firstMentionAccount = useAccount(
-    status.mentions.find(({ id }) => id !== currentAccountId)?.id,
-  );
-
   const { account } = status;
 
   let displayName = (
@@ -117,35 +112,7 @@ export const StatusHeaderAuthors: React.FC<
       />
     );
   } else if (status.visibility === 'direct' && status.mentions.length > 0) {
-    if (status.account.id === currentAccountId && firstMentionAccount) {
-      displayName = (
-        <FormattedMessage
-          id='status.header.message_from_me'
-          defaultMessage='You to {name} {count, plural, =0 {} one {+ # other} other {+ # others}}'
-          description='DisplayName is the author, count is # of other people mentioned in the post'
-          values={{
-            name: (
-              <Link
-                {...accountStatusLinkProps(firstMentionAccount)}
-                className={classes.nameLink}
-              >
-                <DisplayName account={firstMentionAccount} variant='simple' />
-              </Link>
-            ),
-            count: Math.max(status.mentions.length - 1, 0),
-          }}
-        />
-      );
-    } else {
-      displayName = (
-        <FormattedMessage
-          id='status.header.message_to_me'
-          defaultMessage='{author} to You {count, plural, =0 {} one {+ # other} other {+ # others}}'
-          description='DisplayName is the author, count is # of other people mentioned in the post'
-          values={{ author: displayName, count: status.mentions.length - 1 }}
-        />
-      );
-    }
+    displayName = <DirectMessageAuthors status={status} author={displayName} />;
   }
 
   return (
@@ -190,5 +157,48 @@ export const StatusHeaderAuthors: React.FC<
         </Tooltip>
       )}
     </p>
+  );
+};
+
+const DirectMessageAuthors: React.FC<{
+  status: StatusHeaderProps['status'];
+  author: React.ReactElement;
+}> = ({ status, author }) => {
+  const currentAccountId = useCurrentAccountId();
+  const recipient = useAccount(
+    status.account.id === currentAccountId
+      ? status.mentions.find(({ id }) => id !== currentAccountId)?.id
+      : undefined,
+  );
+  const count = status.mentions.length - 1;
+
+  if (!recipient) {
+    return (
+      <FormattedMessage
+        id='status.header.message_to_me'
+        defaultMessage='{author} to You {count, plural, =0 {} one {+ # other} other {+ # others}}'
+        description='DisplayName is the author, count is # of other people mentioned in the post'
+        values={{ author, count }}
+      />
+    );
+  }
+
+  return (
+    <FormattedMessage
+      id='status.header.message_from_me'
+      defaultMessage='You to {name} {count, plural, =0 {} one {+ # other} other {+ # others}}'
+      description='DisplayName is the author, count is # of other people mentioned in the post'
+      values={{
+        name: (
+          <Link
+            {...accountStatusLinkProps(recipient)}
+            className={classes.nameLink}
+          >
+            <DisplayName account={recipient} variant='simple' />
+          </Link>
+        ),
+        count,
+      }}
+    />
   );
 };
