@@ -41,10 +41,9 @@ export default class IntersectionObserverArticle extends Component {
   }
 
   componentDidMount () {
-    const { intersectionObserverWrapper, id } = this.props;
+    const { intersectionObserverWrapper } = this.props;
 
     intersectionObserverWrapper.observe(
-      id,
       this.node,
       this.handleIntersection,
       this.handleResize,
@@ -67,8 +66,8 @@ export default class IntersectionObserverArticle extends Component {
   componentDidUpdate () {}
 
   componentWillUnmount () {
-    const { intersectionObserverWrapper, id } = this.props;
-    intersectionObserverWrapper.unobserve(id, this.node);
+    const { intersectionObserverWrapper } = this.props;
+    intersectionObserverWrapper.unobserve(this.node);
 
     this.componentMounted = false;
   }
