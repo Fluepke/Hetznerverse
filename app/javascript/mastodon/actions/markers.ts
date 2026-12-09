@@ -3,7 +3,10 @@ import { debounce } from 'lodash';
 import type { MarkerJSON } from 'mastodon/api_types/markers';
 import { getAccessToken } from 'mastodon/initial_state';
 import type { AppDispatch, RootState } from 'mastodon/store';
-import { createAppAsyncThunk } from 'mastodon/store/typed_functions';
+import {
+  createAppAsyncThunk,
+  createAppThunk,
+} from 'mastodon/store/typed_functions';
 
 import api from '../api';
 import { compareId } from '../compare_id';
@@ -124,16 +127,17 @@ const debouncedSubmitMarkers = debounce(
   },
 );
 
-export const submitMarkers = createAppAsyncThunk(
-  'markers/submit',
-  (params: { immediate?: boolean }, { dispatch }) => {
-    debouncedSubmitMarkers(dispatch);
+// Scheduling the debounced request does not change Redux state. The request
+// itself still reports its result through submitMarkersAction.
+export const submitMarkers = createAppThunk<
+  { immediate?: boolean } | undefined
+>(({ immediate } = {}, { dispatch }) => {
+  debouncedSubmitMarkers(dispatch);
 
-    if (params.immediate) {
-      debouncedSubmitMarkers.flush();
-    }
-  },
-);
+  if (immediate) {
+    debouncedSubmitMarkers.flush();
+  }
+});
 
 export const fetchMarkers = createAppAsyncThunk('markers/fetch', async () => {
   const response = await api().get<Record<string, MarkerJSON>>(

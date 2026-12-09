@@ -2,13 +2,14 @@ import { useCallback, useEffect, useMemo } from 'react';
 
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
+import { weakMapMemoize } from '@reduxjs/toolkit';
+
 import {
   ChecksIcon,
   GearIcon,
   NewspaperIcon,
   TrashIcon,
 } from '@phosphor-icons/react';
-import { weakMapMemoize } from '@reduxjs/toolkit';
 import { Helmet } from '@unhead/react/helmet';
 import { isEqual } from 'lodash';
 import { useDebouncedCallback } from 'use-debounce';
@@ -230,7 +231,7 @@ export const Notifications: React.FC<{
 
   const handleMarkAsRead = useCallback(() => {
     dispatch(markNotificationsAsRead());
-    void dispatch(submitMarkers({ immediate: true }));
+    dispatch(submitMarkers({ immediate: true }));
   }, [dispatch]);
 
   const handleToggleAnnouncements = useCallback(() => {
