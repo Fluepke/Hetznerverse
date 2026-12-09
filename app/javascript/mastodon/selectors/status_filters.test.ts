@@ -35,6 +35,27 @@ const reducer = reducerWithInitialState({
 const state = reducer(undefined, { type: 'init' });
 
 describe('status filters by context', () => {
+  it('reuses the empty result across posts and applies filters as they arrive', () => {
+    const unfiltered = reducer(state, {
+      type: 'FILTERS_FETCH_SUCCESS',
+      filters: [],
+    });
+
+    const result = selectStatusFilters(unfiltered, 'post', 'home');
+    expect(result).toEqual({ filters: [], filterAction: null });
+    expect(selectStatusFilters(unfiltered, 'another', 'account')).toBe(result);
+    expect(selectStatusLoadingState(unfiltered, 'post', 'home').state).toBe(
+      'loaded',
+    );
+    const restored = reducer(unfiltered, {
+      type: 'FILTERS_FETCH_SUCCESS',
+      filters: [filter],
+    });
+    expect(selectStatusLoadingState(restored, 'post', 'home').state).toBe(
+      'filtered',
+    );
+  });
+
   it('hides the post in home and list feeds and leaves it visible on profiles', () => {
     expect(selectStatusLoadingState(state, 'post', 'home').state).toBe(
       'filtered',

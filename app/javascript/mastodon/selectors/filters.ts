@@ -19,11 +19,11 @@ type Filter = Immutable.Map<string, unknown>;
 // TODO: move to `app/javascript/mastodon/models` and use more globally
 type FilterResult = Immutable.Map<string, unknown>;
 
+const selectFilterRules = (state: RootState) =>
+  state.filters as Immutable.Map<string, Filter>;
+
 const getFiltersForContext = createAppSelector(
-  [
-    (state) => state.filters as Immutable.Map<string, Filter>,
-    (_, contextType?: string) => contextType,
-  ],
+  [selectFilterRules, (_, contextType?: string) => contextType],
   (filters, contextType) => {
     if (!contextType) {
       return null;
@@ -58,7 +58,9 @@ export const selectPlainFilters = createAppSelector(
   },
 );
 
-export const selectStatusFilters = createAppSelector(
+const noStatusFilters = { filters: [] as FilterShape[], filterAction: null };
+
+const selectStatusFiltersWithRules = createAppSelector(
   [
     (state, statusId?: string | null) =>
       selectExpandedStatus(state, statusId ?? undefined),
@@ -68,12 +70,12 @@ export const selectStatusFilters = createAppSelector(
     (_, _statusId, contextType?: StatusContextType) => contextType,
   ],
   (status, filters, currentAccountId, contextType) => {
-    const results: FilterShape[] = [];
-    let filterAction: 'warn' | 'hide' | null = null;
     if (!status || !filters || status.account.acct === currentAccountId) {
-      return { filters: results, filterAction };
+      return noStatusFilters;
     }
 
+    const results: FilterShape[] = [];
+    let filterAction: 'warn' | 'hide' | null = null;
     const warnInsteadOfHide =
       !!contextType &&
       ['detailed', 'bookmarks', 'favourites', 'search'].includes(contextType);
@@ -94,9 +96,23 @@ export const selectStatusFilters = createAppSelector(
       results.push(filter);
     }
 
-    return { filters: results, filterAction };
+    return results.length
+      ? { filters: results, filterAction }
+      : noStatusFilters;
   },
 );
+
+export function selectStatusFilters(
+  state: RootState,
+  statusId?: string | null,
+  contextType?: StatusContextType,
+) {
+  // Avoid expanding the post and account when there are no rules to match.
+  if (!statusId || !contextType || selectFilterRules(state).isEmpty())
+    return noStatusFilters;
+
+  return selectStatusFiltersWithRules(state, statusId, contextType);
+}
 
 export const selectMediaFilters = createAppSelector(
   [selectStatusFilters],
