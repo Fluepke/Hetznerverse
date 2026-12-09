@@ -8,10 +8,10 @@ import VisibilityOffIcon from '@/material-icons/400-24px/visibility_off.svg?reac
 import { AltTextBadge } from 'mastodon/components/alt_text_badge';
 import { Blurhash } from 'mastodon/components/blurhash';
 import { Icon } from 'mastodon/components/icon';
-import { formatTime } from 'mastodon/features/video';
 import { autoPlayGif, displayMedia, useBlurhash } from 'mastodon/initial_state';
 import type { Status, MediaAttachment } from 'mastodon/models/status';
 import { useAppSelector } from 'mastodon/store';
+import { formatTime } from 'mastodon/utils/media_playback';
 
 export const MediaItem: React.FC<{
   attachment: MediaAttachment;

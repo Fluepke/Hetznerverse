@@ -13,7 +13,7 @@ import { debounce } from 'lodash';
 import { AltTextBadge } from 'mastodon/components/alt_text_badge';
 import { Blurhash } from 'mastodon/components/blurhash';
 import { SpoilerButton } from 'mastodon/components/spoiler_button';
-import { formatTime } from 'mastodon/features/video';
+import { formatTime } from 'mastodon/utils/media_playback';
 import { supportsAutoSizes } from 'mastodon/utils/auto_image_sizes';
 import { whenMediaNearViewport } from 'mastodon/utils/media_viewport';
 

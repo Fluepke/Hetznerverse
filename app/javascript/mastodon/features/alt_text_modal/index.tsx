@@ -26,11 +26,12 @@ import { GIFV } from 'mastodon/components/gifv';
 import { NavigationFocusTarget } from 'mastodon/components/navigation_focus_target';
 import { Skeleton } from 'mastodon/components/skeleton';
 import { Audio } from 'mastodon/features/audio';
-import { Video, getPointerPosition } from 'mastodon/features/video';
+import { VideoOnDemand } from 'mastodon/features/video/lazy';
 import { me } from 'mastodon/initial_state';
 import type { MediaAttachment } from 'mastodon/models/media_attachment';
 import { useAppSelector, useAppDispatch } from 'mastodon/store';
 import { assetHost } from 'mastodon/utils/config';
+import { getPointerPosition } from 'mastodon/utils/media_playback';
 
 import { InfoButton } from './components/info_button';
 
@@ -196,7 +197,7 @@ const Preview: React.FC<{
     );
   } else if (media.get('type') === 'video') {
     return (
-      <Video
+      <VideoOnDemand
         preview={media.get('preview_url') as string}
         frameRate={media.getIn(['meta', 'original', 'frame_rate']) as string}
         aspectRatio={`${media.getIn(['meta', 'original', 'width']) as number} / ${media.getIn(['meta', 'original', 'height']) as number}`}

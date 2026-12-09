@@ -22,7 +22,7 @@ import { GIFV } from 'mastodon/components/gifv';
 import { Icon } from 'mastodon/components/icon';
 import { IconButton } from 'mastodon/components/icon_button';
 import { Footer } from 'mastodon/features/picture_in_picture/components/footer';
-import { Video } from 'mastodon/features/video';
+import { VideoOnDemand } from 'mastodon/features/video/lazy';
 
 import { ZoomableImage } from './zoomable_image';
 
@@ -235,7 +235,8 @@ export const MediaModal = forwardRef<HTMLDivElement, MediaModalProps>(
             );
           } else if (item.get('type') === 'video') {
             return (
-              <Video
+              <VideoOnDemand
+                key={url}
                 preview={item.get('preview_url') as string | undefined}
                 blurhash={blurhash}
                 src={url}
@@ -252,7 +253,6 @@ export const MediaModal = forwardRef<HTMLDivElement, MediaModalProps>(
                 detailed
                 alt={description}
                 lang={lang}
-                key={url}
               />
             );
           } else if (item.get('type') === 'gifv') {

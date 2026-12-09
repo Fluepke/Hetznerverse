@@ -21,6 +21,7 @@ import { openModal } from '@/mastodon/actions/modal';
 import type { DeployPictureInPictureCallback } from '@/mastodon/actions/picture_in_picture';
 import { deployPictureInPicture } from '@/mastodon/actions/picture_in_picture';
 import { CollectionPreviewCard } from '@/mastodon/features/collections/components/collection_preview_card';
+import { LazyVideo } from '@/mastodon/features/video/lazy';
 import { useExpandedStatus } from '@/mastodon/hooks/useStatus';
 import { displayMedia } from '@/mastodon/initial_state';
 import type {
@@ -124,7 +125,6 @@ const MediaGallery = lazy<TMediaGallery>(
   () => import('@/mastodon/components/media_gallery'),
 );
 const Audio = lazy(() => import('@/mastodon/features/audio'));
-const Video = lazy(() => import('@/mastodon/features/video'));
 
 const getGalleryAttachments = weakMapMemoize(
   (statuses: RootState['statuses'], statusId: string) =>
@@ -312,7 +312,7 @@ const MediaAttachments: React.FC<{
     const original = attachment.meta?.original;
     return (
       <MediaAttachmentWrapper {...wrapperProps} type='video' aspectRatioForce>
-        <Video
+        <LazyVideo
           src={attachment.url}
           alt={description}
           lang={language}

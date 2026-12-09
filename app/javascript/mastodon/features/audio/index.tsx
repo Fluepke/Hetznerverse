@@ -17,11 +17,11 @@ import VolumeUpIcon from '@/material-icons/400-24px/volume_up-fill.svg?react';
 import { Blurhash } from 'mastodon/components/blurhash';
 import { Icon } from 'mastodon/components/icon';
 import { SpoilerButton } from 'mastodon/components/spoiler_button';
-import { formatTime, getPointerPosition } from 'mastodon/features/video';
 import { useAudioContext } from 'mastodon/hooks/useAudioContext';
 import { useAudioVisualizer } from 'mastodon/hooks/useAudioVisualizer';
 import { useBlurhash } from 'mastodon/initial_state';
 import { playerSettings } from 'mastodon/settings';
+import { formatTime, getPointerPosition } from 'mastodon/utils/media_playback';
 
 import { useRevealedMedia } from '../../hooks/useRevealedMedia';
 

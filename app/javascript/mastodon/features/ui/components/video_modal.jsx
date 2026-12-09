@@ -6,7 +6,7 @@ import { connect } from 'react-redux';
 
 import { getAverageFromBlurhash } from 'mastodon/blurhash';
 import { Footer } from 'mastodon/features/picture_in_picture/components/footer';
-import { Video } from 'mastodon/features/video';
+import { VideoOnDemand } from 'mastodon/features/video/lazy';
 
 const mapStateToProps = (state, { statusId }) => ({
   status: state.getIn(['statuses', statusId]),
@@ -50,7 +50,7 @@ class VideoModal extends ImmutablePureComponent {
     return (
       <div className='modal-root__modal video-modal'>
         <div className='video-modal__container'>
-          <Video
+          <VideoOnDemand
             preview={media.get('preview_url')}
             frameRate={media.getIn(['meta', 'original', 'frame_rate'])}
             aspectRatio={`${media.getIn(['meta', 'original', 'width'])} / ${media.getIn(['meta', 'original', 'height'])}`}

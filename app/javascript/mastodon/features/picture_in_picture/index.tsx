@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback } from 'react';
 
 import { removePictureInPicture } from 'mastodon/actions/picture_in_picture';
-import { Video } from 'mastodon/features/video';
+import { VideoOnDemand } from 'mastodon/features/video/lazy';
 import { useAppDispatch, useAppSelector } from 'mastodon/store/typed_functions';
 
 import { Footer } from './components/footer';
@@ -45,7 +45,7 @@ export const PictureInPicture: React.FC = () => {
   switch (type) {
     case 'video':
       player = (
-        <Video
+        <VideoOnDemand
           src={src}
           startTime={currentTime}
           startVolume={volume}
