@@ -204,8 +204,8 @@ export function deleteStatusFail(id, error) {
   };
 }
 
-export const updateStatus = (status, { bogusQuotePolicy }) => dispatch =>
-  dispatch(importFetchedStatus(status, { bogusQuotePolicy }));
+export const updateStatus = (status, { bogusQuotePolicy, batch = false }) => dispatch =>
+  dispatch(importFetchedStatus(status, { bogusQuotePolicy, batch }));
 
 export function muteStatus(id) {
   return (dispatch) => {

@@ -60,6 +60,7 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
 
   // Public streams are currently not returning personalized quote policies
   const bogusQuotePolicy = channelName.startsWith('public') || channelName.startsWith('hashtag');
+  const batch = timelineId === 'home';
 
   /** @param {ReturnType<typeof trackScrollbarDrag>} [scrollbar] */
   const connect = (scrollbar) => connectStream(channelName, params, (dispatch, getState) => {
@@ -68,6 +69,12 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
 
     // @ts-expect-error
     let pollingId;
+
+    /** @param {() => void} update */
+    const applyWhenScrollbarIdle = (update) => {
+      if (scrollbar) scrollbar.run(update);
+      else update();
+    };
 
     /**
      * @param {FallbackFunction} fallback
@@ -106,25 +113,25 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
       },
 
       onReceive(data) {
-        if (data.event !== 'update') scrollbar?.flush();
+        if (data.event !== 'update' && data.event !== 'status.update') scrollbar?.flush();
 
         switch (data.event) {
         case 'update': {
           // @ts-expect-error
           const status = JSON.parse(data.payload);
-          const update = () => dispatch(updateTimeline(timelineId, status, {
+          applyWhenScrollbarIdle(() => dispatch(updateTimeline(timelineId, status, {
             accept: options.accept,
             bogusQuotePolicy,
-            batch: timelineId === 'home',
-          }));
-          if (scrollbar) scrollbar.run(update);
-          else update();
+            batch,
+          })));
           break;
         }
-        case 'status.update':
+        case 'status.update': {
           // @ts-expect-error
-          dispatch(updateStatus(JSON.parse(data.payload), { bogusQuotePolicy }));
+          const status = JSON.parse(data.payload);
+          applyWhenScrollbarIdle(() => dispatch(updateStatus(status, { bogusQuotePolicy, batch })));
           break;
+        }
         case 'delete':
           dispatch(deleteFromTimelines(data.payload));
           break;
