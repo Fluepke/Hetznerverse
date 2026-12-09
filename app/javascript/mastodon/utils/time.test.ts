@@ -85,3 +85,45 @@ describe('formatTime with day-only timestamps', () => {
     ).toBe(expected);
   });
 });
+
+describe('formatTime label reuse', () => {
+  test('shares localized age labels without merging different ages or formats', () => {
+    const intl = createIntl({ locale: 'en' });
+    const formatMessage = vi.spyOn(intl, 'formatMessage');
+    const now = new Date(2026, 8, 1, 12).getTime();
+    const timestamp = now - 2 * HOUR;
+
+    expect(formatTime({ timestamp, now, intl, short: true })).toBe('2h');
+    expect(
+      formatTime({ timestamp: timestamp - MINUTE, now, intl, short: true }),
+    ).toBe('2h');
+    expect(formatMessage).toHaveBeenCalledTimes(1);
+    expect(formatTime({ timestamp, now, intl })).toBe('2 hours ago');
+    expect(formatTime({ timestamp, now: now + HOUR, intl })).toBe(
+      '3 hours ago',
+    );
+
+    const german = createIntl({
+      locale: 'de',
+      messages: { 'relative_time.hours': '{number} Std.' },
+    });
+    expect(formatTime({ timestamp, now, intl: german, short: true })).toBe(
+      '2 Std.',
+    );
+  });
+
+  test('reuses the absolute date but updates its label at New Year', () => {
+    const intl = createIntl({ locale: 'en' });
+    const formatDate = vi.spyOn(intl, 'formatDate');
+    const timestamp = new Date(2026, 7, 1, 12).getTime();
+    const now = new Date(2026, 11, 31, 23).getTime();
+
+    expect(formatTime({ timestamp, now, intl })).toBe('Aug 1');
+    expect(formatTime({ timestamp, now: now + MINUTE, intl })).toBe('Aug 1');
+    expect(formatDate).toHaveBeenCalledTimes(1);
+    expect(formatTime({ timestamp, now: now + HOUR, intl })).toBe(
+      'Aug 1, 2026',
+    );
+    expect(formatDate).toHaveBeenCalledTimes(2);
+  });
+});

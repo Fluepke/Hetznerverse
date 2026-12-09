@@ -122,6 +122,40 @@ const timeMessages = defineMessages({
 const ABSOLUTE_PAST_AGE = 8 * DAY;
 const NOW_SECONDS = 10;
 
+// Most posts in a timeline share an age label, even across remounts.
+const pastLabels = new WeakMap<
+  Pick<IntlShape, 'formatMessage'>,
+  Map<string, string>
+>();
+
+function formatPastLabel(
+  intl: Pick<IntlShape, 'formatMessage'>,
+  message: (typeof timeMessages)[keyof typeof timeMessages],
+  value?: number,
+) {
+  let labels = pastLabels.get(intl);
+  if (!labels) {
+    labels = new Map();
+    pastLabels.set(intl, labels);
+  }
+  const key = value === undefined ? message.id : `${message.id}:${value}`;
+  const cached = labels.get(key);
+  if (cached !== undefined) return cached;
+
+  const label = intl.formatMessage(
+    message,
+    value === undefined ? undefined : { number: value },
+  );
+  labels.set(key, label);
+  return label;
+}
+
+const absoluteDateLimit = 512;
+const absoluteDates = new WeakMap<
+  Pick<IntlShape, 'formatDate'>,
+  Map<number, { showYear: boolean; label: string }>
+>();
+
 export function nextTimestampUpdate(timestamp: number, now = Date.now()) {
   if (!Number.isFinite(timestamp)) return;
 
@@ -162,7 +196,7 @@ export function formatTime({
 
   // If we're only showing days, show "today" for the current day.
   if (noTime && isSameUTCDay(timestamp, now)) {
-    return intl.formatMessage(timeMessages.today);
+    return formatPastLabel(intl, timeMessages.today);
   }
 
   if (value > 0) {
@@ -185,12 +219,26 @@ export function formatAbsoluteTime({
   intl: Pick<IntlShape, 'formatDate'>;
   now?: number;
 }) {
-  return intl.formatDate(timestamp, {
+  const showYear = !isSameYear(timestamp, now);
+  let dates = absoluteDates.get(intl);
+  if (!dates) {
+    dates = new Map();
+    absoluteDates.set(intl, dates);
+  }
+  const cached = dates.get(timestamp);
+  if (cached?.showYear === showYear) return cached.label;
+
+  const label = intl.formatDate(timestamp, {
     month: 'short',
     day: 'numeric',
-    // Only show the year if it's different from the current year.
-    year: isSameYear(timestamp, now) ? undefined : 'numeric',
+    year: showYear ? 'numeric' : undefined,
   });
+  if (!cached && dates.size === absoluteDateLimit) {
+    const oldest = dates.keys().next();
+    if (!oldest.done) dates.delete(oldest.value);
+  }
+  dates.set(timestamp, { showYear, label });
+  return label;
 }
 
 export function formatFuture({
@@ -240,38 +288,39 @@ export function formatRelativePastTime({
 }) {
   const absValue = Math.abs(value);
   if (unit === 'day') {
-    return intl.formatMessage(
+    return formatPastLabel(
+      intl,
       short ? timeMessages.days : timeMessages.days_full,
-      {
-        number: absValue,
-      },
+      absValue,
     );
   }
 
   if (unit === 'hour') {
-    return intl.formatMessage(
+    return formatPastLabel(
+      intl,
       short ? timeMessages.hours : timeMessages.hours_full,
-      {
-        number: absValue,
-      },
+      absValue,
     );
   }
 
   if (unit === 'minute') {
-    return intl.formatMessage(
+    return formatPastLabel(
+      intl,
       short ? timeMessages.minutes : timeMessages.minutes_full,
-      { number: absValue },
+      absValue,
     );
   }
 
   if (absValue >= NOW_SECONDS) {
-    return intl.formatMessage(
+    return formatPastLabel(
+      intl,
       short ? timeMessages.seconds : timeMessages.seconds_full,
-      { number: absValue },
+      absValue,
     );
   }
 
-  return intl.formatMessage(
+  return formatPastLabel(
+    intl,
     short ? timeMessages.just_now : timeMessages.just_now_full,
   );
 }
