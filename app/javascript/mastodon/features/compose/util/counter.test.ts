@@ -1,7 +1,18 @@
-import { countableText } from './counter';
+import { length } from 'stringz';
+
+import { countableText, countGraphemes } from './counter';
 import { extractMentionsWithIndices } from './url_regex';
 
 const URL_PLACEHOLDER = 'xxxxxxxxxxxxxxxxxxxxxxx'; // 23 chars
+
+describe('countGraphemes', () => {
+  test.each(['', 'Plain ASCII\ttext\r\n', 'e\u0301', '👩🏽‍💻', '🇪🇺', '\r\n😊'])(
+    'matches the existing grapheme count for %j',
+    (text) => {
+      expect(countGraphemes(text)).toBe(length(text));
+    },
+  );
+});
 
 describe('countableText', () => {
   test('passes plain text through unchanged', () => {
@@ -14,8 +25,14 @@ describe('countableText', () => {
     );
   });
 
-  test('collapses a schemaless URL the same way', () => {
+  test('preserves a schemaless URL', () => {
     expect(countableText('see example.com here')).toBe(`see example.com here`);
+  });
+
+  test('counts an uppercase scheme on an internationalized host', () => {
+    expect(countableText('see HTTPS://grå.org/ here')).toBe(
+      `see ${URL_PLACEHOLDER} here`,
+    );
   });
 
   test('wit two valid urls in one string', () => {

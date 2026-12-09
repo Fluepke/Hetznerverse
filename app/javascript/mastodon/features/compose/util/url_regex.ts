@@ -7,6 +7,9 @@ const extractor = new Extractor();
 // Replaces every URL uts58 finds in `text` with `replacement`. Walks
 // the entities back-to-front so earlier indices stay valid.
 export function replaceUrls(text: string, replacement = '') {
+  // The extractor is configured to require a scheme.
+  if (!text.includes('://')) return text;
+
   const entities = extractUrlsWithIndices(text, {
     extractUrlsWithoutProtocol: false,
   });
@@ -44,6 +47,9 @@ interface MentionIndex {
 }
 
 export function extractMentionsWithIndices(text: string) {
+  const firstAt = text.indexOf('@');
+  if (firstAt === -1 || firstAt === text.lastIndexOf('@')) return [];
+
   const out: MentionIndex[] = [];
   for (const match of text.matchAll(MENTION_RE)) {
     const [, prepend = '', username] = match;

@@ -1,7 +1,5 @@
 import { isList } from 'immutable';
 
-import { length } from 'stringz';
-
 import { changeCompose, submitCompose } from '@/mastodon/actions/compose';
 import { PRIVATE_QUOTE_MODAL_ID } from '@/mastodon/actions/compose_typed';
 import { openModal } from '@/mastodon/actions/modal';
@@ -16,7 +14,7 @@ import {
 } from '@/mastodon/reducers/slices/composer';
 import { createAppThunk } from '@/mastodon/store/typed_functions';
 
-import { countableText } from './util/counter';
+import { countableText, countGraphemes } from './util/counter';
 
 export const submitComposer = createAppThunk(
   (
@@ -43,7 +41,7 @@ export const submitComposer = createAppThunk(
 
     const maxChars =
       server.server.item?.configuration.statuses.max_characters ?? 500;
-    const textLength = length(countableText(text));
+    const textLength = countGraphemes(countableText(text));
     if (textLength > maxChars) {
       dispatch(addComposerError('too-long'));
     }

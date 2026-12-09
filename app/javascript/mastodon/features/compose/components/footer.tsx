@@ -10,7 +10,6 @@ import {
   ChartBarHorizontalIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react';
-import { length } from 'stringz';
 
 import { addPoll, uploadCompose } from '@/mastodon/actions/compose';
 import { Button, IconButton } from '@/mastodon/components/button';
@@ -23,7 +22,7 @@ import {
 } from '@/mastodon/store';
 
 import classes from '../styles.module.scss';
-import { countableText } from '../util/counter';
+import { countableText, countGraphemes } from '../util/counter';
 
 import {
   selectComposeAttachments,
@@ -44,7 +43,7 @@ const selectComposeCharsCount = createAppSelector(
     const allText = countableText(text) + spoilerText;
     return {
       max: maxChars ?? 500,
-      current: length(allText),
+      current: countGraphemes(allText),
     };
   },
 );
