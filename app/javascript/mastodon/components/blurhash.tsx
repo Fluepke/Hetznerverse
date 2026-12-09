@@ -2,7 +2,7 @@ import { memo, useRef, useEffect } from 'react';
 
 import { decode } from 'blurhash';
 
-import { whenMediaNearViewport } from '@/mastodon/utils/media_viewport';
+import { whenMediaVisible } from '@/mastodon/utils/media_viewport';
 
 const previewSize = 32;
 const previewCacheLimit = 128; // 512 KiB of pixel data.
@@ -79,7 +79,7 @@ const Blurhash: React.FC<Props> = ({
       }
     };
 
-    if (lazyLoad) return whenMediaNearViewport(canvas, draw);
+    if (lazyLoad) return whenMediaVisible(canvas, draw);
 
     draw();
     return;
