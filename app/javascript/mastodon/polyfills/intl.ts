@@ -1,7 +1,6 @@
 import { shouldPolyfill as shoudPolyfillDurationFormat } from '@formatjs/intl-durationformat/should-polyfill.js';
 // import { shouldPolyfill as shouldPolyfillCanonicalLocales } from '@formatjs/intl-getcanonicallocales/should-polyfill';
 // import { shouldPolyfill as shouldPolyfillLocale } from '@formatjs/intl-locale/should-polyfill';
-import { shouldPolyfill as shoudPolyfillPluralRules } from '@formatjs/intl-pluralrules/should-polyfill.js';
 // import { shouldPolyfill as shouldPolyfillNumberFormat } from '@formatjs/intl-numberformat/should-polyfill';
 // import { shouldPolyfill as shouldPolyfillIntlDateTimeFormat } from '@formatjs/intl-datetimeformat/should-polyfill';
 // import { shouldPolyfill as shouldPolyfillIntlRelativeTimeFormat } from '@formatjs/intl-relativetimeformat/should-polyfill';
@@ -48,17 +47,54 @@ import { shouldPolyfill as shoudPolyfillPluralRules } from '@formatjs/intl-plura
 //   await Promise.all(dataPolyfills);
 // }
 
-async function loadIntlPluralRulesPolyfills(locale: string) {
-  const unsupportedLocale = shoudPolyfillPluralRules(locale);
-  // This locale is supported
-  if (!unsupportedLocale) {
-    return;
+const pluralRulesLocaleData = import.meta.glob(
+  '../../../../node_modules/@formatjs/intl-pluralrules/locale-data/*.js',
+  { query: '?with-plural-rules-polyfill' },
+);
+
+function supportsNativePluralRules(locale: string) {
+  try {
+    // Keep the FormatJS feature checks without downloading its locale matcher.
+    // The string form intentionally preserves the source's trailing zero.
+    const decimalOne = '1.0' as unknown as number;
+    const keep = new Intl.PluralRules('en');
+    const strip = new Intl.PluralRules('en', {
+      trailingZeroDisplay: 'stripToMinimum',
+    } as Intl.PluralRulesOptions);
+    return (
+      keep.select(decimalOne) === 'other' &&
+      keep.select(1) === 'one' &&
+      strip.select(decimalOne) === 'one' &&
+      new Intl.PluralRules('en', { minimumFractionDigits: 2 }).select(1) !==
+        'one' &&
+      Intl.PluralRules.supportedLocalesOf(locale).length === 1
+    );
+  } catch {
+    return false;
   }
-  // Load the polyfill 1st BEFORE loading data
-  await import('@formatjs/intl-pluralrules/polyfill-force.js');
-  await import(
-    `../../../../node_modules/@formatjs/intl-pluralrules/locale-data/${unsupportedLocale}.js`
-  );
+}
+
+function pluralRulesDataFor(locale: string) {
+  return pluralRulesLocaleData[
+    `../../../../node_modules/@formatjs/intl-pluralrules/locale-data/${locale}.js`
+  ];
+}
+
+async function loadIntlPluralRulesPolyfills(locale: string) {
+  if (supportsNativePluralRules(locale)) return;
+
+  let loadLocaleData = pluralRulesDataFor(locale);
+  if (!loadLocaleData) {
+    const { shouldPolyfill } =
+      await import('@formatjs/intl-pluralrules/should-polyfill.js');
+    const fallbackLocale = shouldPolyfill(locale);
+    if (!fallbackLocale) return;
+    loadLocaleData = pluralRulesDataFor(fallbackLocale);
+  }
+
+  if (!loadLocaleData) throw new Error('Plural rules locale data missing');
+
+  await loadLocaleData();
 }
 
 async function loadIntlDurationFormatPolyfills() {

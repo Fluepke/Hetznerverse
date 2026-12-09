@@ -241,6 +241,22 @@ export const config: UserConfigFnPromise = async ({ mode, command }) => {
           }
         },
       },
+      {
+        name: 'mastodon-plural-rules-locale-data',
+        enforce: 'pre',
+        load(id) {
+          const localeDataRequest =
+            /^(.*\/node_modules\/@formatjs\/intl-pluralrules\/locale-data\/[^/?]+\.js)\?with-plural-rules-polyfill$/;
+          const localeDataPath = localeDataRequest.exec(id)?.[1];
+          if (!localeDataPath) return;
+
+          // Both imports can be fetched together. The polyfill must execute
+          // first so the locale data registers with the polyfilled constructor.
+          return {
+            code: `import '@formatjs/intl-pluralrules/polyfill-force.js';\nimport ${JSON.stringify(localeDataPath)};`,
+          };
+        },
+      },
       react(),
       babel({
         presets: [removePropTypesPreset],
