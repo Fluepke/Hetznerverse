@@ -65,6 +65,11 @@ export const selectPlainAccount = (
   accountId?: string | null,
 ) => getPlainAccount(state.accounts.get(accountId ?? ''));
 
+export const selectIsAccountLocal = createAppSelector(
+  [selectPlainAccount],
+  (account) => !!account && account.username === account.acct,
+);
+
 export const selectAccountAvatarUrl = createAppSelector(
   [(state) => state.accounts, (state) => state.meta.get('me') as string],
   (accounts, myId) => accounts.get(myId)?.avatar_static,
