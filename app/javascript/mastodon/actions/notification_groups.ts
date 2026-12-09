@@ -1,4 +1,4 @@
-import { createAction } from '@reduxjs/toolkit';
+import { createAction, SHOULD_AUTOBATCH } from '@reduxjs/toolkit';
 
 import {
   apiClearNotifications,
@@ -115,9 +115,11 @@ function dispatchAssociatedRecords(
 }
 
 function importNotificationResponse(
-  { notifications, accounts, statuses }: Awaited<
-    ReturnType<typeof apiFetchNotificationGroups>
-  >,
+  {
+    notifications,
+    accounts,
+    statuses,
+  }: Awaited<ReturnType<typeof apiFetchNotificationGroups>>,
   dispatch: AppDispatch,
 ) {
   // The thunk's fulfilled action also notifies subscribers about the imports.
@@ -204,45 +206,71 @@ export const pollRecentNotifications = createDataLoadingThunk(
   },
 );
 
-// Commit a received group before the next stream event can delete its post.
-export const processNewNotificationForGroups = createAppThunk(
-  'notificationGroups/processNew',
-  (notification: ApiNotificationJSON, { dispatch, getState }) => {
-    const state = getState();
-    const activeFilter = selectSettingsNotificationsQuickFilterActive(state);
-    const notificationShows = selectSettingsNotificationsShows(state);
+function prepareNotificationGroup(
+  notification: ApiNotificationJSON,
+  dispatch: AppDispatch,
+  state: RootState,
+) {
+  const activeFilter = selectSettingsNotificationsQuickFilterActive(state);
+  const notificationShows = selectSettingsNotificationsShows(state);
 
-    const showInColumn =
-      activeFilter === 'all'
-        ? notificationShows[notificationTypeForFilter(notification.type)] !==
-          false
-        : activeFilter === notificationTypeForQuickFilter(notification.type);
+  const showInColumn =
+    activeFilter === 'all'
+      ? notificationShows[notificationTypeForFilter(notification.type)] !==
+        false
+      : activeFilter === notificationTypeForQuickFilter(notification.type);
 
-    if (!showInColumn) return;
+  if (!showInColumn) return;
 
-    if (
-      (notification.type === 'mention' ||
-        notification.type === 'quote' ||
-        notification.type === 'update' ||
-        notification.type === 'quoted_update') &&
-      notification.status?.filtered
-    ) {
-      const filters = notification.status.filtered.filter((result) =>
-        result.filter.context.includes('notifications'),
-      );
+  if (
+    (notification.type === 'mention' ||
+      notification.type === 'quote' ||
+      notification.type === 'update' ||
+      notification.type === 'quoted_update') &&
+    notification.status?.filtered
+  ) {
+    const filters = notification.status.filtered.filter((result) =>
+      result.filter.context.includes('notifications'),
+    );
 
-      if (filters.some((result) => result.filter.filter_action === 'hide')) {
-        return;
-      }
+    if (filters.some((result) => result.filter.filter_action === 'hide')) {
+      return;
     }
+  }
 
-    // Let the group action publish the associated records to subscribers.
-    dispatchAssociatedRecords(dispatch, [notification], { batch: true });
+  // Let the group action publish the associated records to subscribers.
+  dispatchAssociatedRecords(dispatch, [notification], { batch: true });
 
-    return {
+  return {
+    notification,
+    groupedTypes: selectNotificationGroupedTypes(state),
+  };
+}
+
+export const receiveNotificationGroup = createAction(
+  'notificationGroups/processNew',
+  (payload: ReturnType<typeof prepareNotificationGroup>, batch: boolean) => ({
+    payload,
+    meta: { [SHOULD_AUTOBATCH]: batch },
+  }),
+);
+
+// Commit a received group before the next stream event can delete its post.
+// Only subscriber notifications are batched when the scrollbar is released.
+export const processNewNotificationForGroups = createAppThunk(
+  (
+    {
       notification,
-      groupedTypes: selectNotificationGroupedTypes(state),
-    };
+      batch,
+    }: { notification: ApiNotificationJSON; batch: boolean },
+    { dispatch, getState },
+  ) => {
+    dispatch(
+      receiveNotificationGroup(
+        prepareNotificationGroup(notification, dispatch, getState()),
+        batch,
+      ),
+    );
   },
 );
 

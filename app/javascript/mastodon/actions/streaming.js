@@ -136,10 +136,11 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
         case 'notification': {
           // @ts-expect-error
           const notificationJSON = JSON.parse(data.payload);
+          const batchAfterDrag = scrollbar?.held ?? false;
           applyWhenScrollbarIdle(() => {
             dispatch(updateNotifications(notificationJSON, messages, locale));
             // TODO: remove this once the groups feature replaces the previous one
-            dispatch(processNewNotificationForGroups(notificationJSON));
+            dispatch(processNewNotificationForGroups({ notification: notificationJSON, batch: batchAfterDrag }));
           });
           break;
         }

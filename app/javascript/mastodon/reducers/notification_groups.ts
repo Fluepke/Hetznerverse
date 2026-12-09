@@ -13,7 +13,7 @@ import {
   clearNotifications,
   fetchNotifications,
   fetchNotificationsGap,
-  processNewNotificationForGroups,
+  receiveNotificationGroup,
   loadPending,
   updateScrollPosition,
   markNotificationsAsRead,
@@ -475,7 +475,7 @@ export const notificationGroupsReducer = createReducer<NotificationGroupsState>(
         updateLastReadId(state);
         trimNotifications(state);
       })
-      .addCase(processNewNotificationForGroups, (state, action) => {
+      .addCase(receiveNotificationGroup, (state, action) => {
         if (action.payload) {
           const { notification, groupedTypes } = action.payload;
 
