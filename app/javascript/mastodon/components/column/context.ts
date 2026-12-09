@@ -7,7 +7,6 @@ export const useColumnIndexContext = () => useContext(ColumnIndexContext);
 interface ColumnContext {
   scrollTop: () => void;
   isScrolledToTop: boolean;
-  scrollSensor: JSX.Element | null;
 }
 
 export const ColumnContext = createContext<ColumnContext>({
@@ -15,7 +14,10 @@ export const ColumnContext = createContext<ColumnContext>({
     // Implemented in index.tsx
   },
   isScrolledToTop: true,
-  scrollSensor: null,
 });
+
+export const ColumnScrollSensorContext = createContext<JSX.Element | null>(
+  null,
+);
 
 export const useColumn = () => useContext(ColumnContext);

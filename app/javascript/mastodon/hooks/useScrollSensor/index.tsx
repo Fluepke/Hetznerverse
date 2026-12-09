@@ -1,5 +1,5 @@
 import type { ComponentProps, CSSProperties } from 'react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import classNames from 'classnames';
 
@@ -11,6 +11,8 @@ interface ScrollSensorOptions extends ComponentProps<'div'> {
   placement?: 'top' | 'bottom';
   tolerance?: number;
 }
+
+const defaultOptions: ScrollSensorOptions = {};
 
 /**
  * Returns a `sensor` element and whether it's visible inside of its
@@ -25,13 +27,7 @@ interface ScrollSensorOptions extends ComponentProps<'div'> {
  * or last element, and ensure that the scroll parent uses a `position`
  * value other than `static`.
  */
-export const useScrollSensor = ({
-  placement = 'top',
-  tolerance,
-  className,
-  style,
-  ...props
-}: ScrollSensorOptions = {}) => {
+export const useScrollSensor = (options = defaultOptions) => {
   const [isInViewport, setIsInViewport] = useState(true);
   const [sensorElement, setSensorElement] = useState<HTMLDivElement | null>(
     null,
@@ -69,23 +65,32 @@ export const useScrollSensor = ({
     };
   }, [sensorElement]);
 
-  const sensorStyle =
-    tolerance !== undefined
-      ? ({
-          ...style,
-          '--tolerance': `${tolerance}px`,
-        } as CSSProperties)
-      : style;
+  const sensor = useMemo(() => {
+    const {
+      placement = 'top',
+      tolerance,
+      className,
+      style,
+      ...props
+    } = options;
+    const sensorStyle =
+      tolerance !== undefined
+        ? ({
+            ...style,
+            '--tolerance': `${tolerance}px`,
+          } as CSSProperties)
+        : style;
 
-  const sensor = (
-    <div
-      {...props}
-      className={classNames(classes.sensor, className)}
-      style={sensorStyle}
-      data-placement={placement}
-      ref={setSensorElement}
-    />
-  );
+    return (
+      <div
+        {...props}
+        className={classNames(classes.sensor, className)}
+        style={sensorStyle}
+        data-placement={placement}
+        ref={setSensorElement}
+      />
+    );
+  }, [options]);
 
   return {
     sensor,

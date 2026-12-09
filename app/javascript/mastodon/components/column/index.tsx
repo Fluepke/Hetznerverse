@@ -1,4 +1,4 @@
-import { useRef, useMemo } from 'react';
+import { useCallback, useRef, useMemo } from 'react';
 
 import classNames from 'classnames';
 
@@ -8,7 +8,11 @@ import { getColumnSkipLinkId } from '@/mastodon/features/ui/components/skip_link
 import { useScrollSensor } from '@/mastodon/hooks/useScrollSensor';
 import { scrollTop } from 'mastodon/scroll';
 
-import { ColumnContext, useColumnIndexContext } from './context';
+import {
+  ColumnContext,
+  ColumnScrollSensorContext,
+  useColumnIndexContext,
+} from './context';
 import classes from './styles.module.scss';
 
 interface ColumnProps {
@@ -19,6 +23,7 @@ interface ColumnProps {
 }
 
 const TIMEOUT = 200;
+const scrollSensorOptions = { placement: 'top', tolerance: 4 } as const;
 
 export const Column: React.FC<ColumnProps> = ({
   children,
@@ -29,38 +34,29 @@ export const Column: React.FC<ColumnProps> = ({
   const nodeRef = useRef<HTMLDivElement>(null);
 
   const { sensor: scrollSensor, isInViewport: isSensorInViewport } =
-    useScrollSensor({
-      placement: 'top',
-      tolerance: 4,
-    });
+    useScrollSensor(scrollSensorOptions);
 
   const idleCallbackId = useRef<number>(null);
+  const scrollToTop = useCallback(() => {
+    const scrollable = bindToDocument
+      ? document.scrollingElement
+      : nodeRef.current?.querySelector('.scrollable');
+    if (!scrollable) return;
+
+    idleCallbackId.current = scrollTop(scrollable, {
+      timeout: TIMEOUT,
+      callback() {
+        idleCallbackId.current = null;
+      },
+    });
+  }, [bindToDocument]);
+
   const contextValue = useMemo(
     () => ({
-      scrollSensor: bindToDocument ? null : scrollSensor,
       isScrolledToTop: isSensorInViewport,
-      scrollTop() {
-        let scrollable = null;
-
-        if (bindToDocument) {
-          scrollable = document.scrollingElement;
-        } else {
-          scrollable = nodeRef.current?.querySelector('.scrollable');
-        }
-
-        if (!scrollable) {
-          return;
-        }
-
-        idleCallbackId.current = scrollTop(scrollable, {
-          timeout: TIMEOUT,
-          callback() {
-            idleCallbackId.current = null;
-          },
-        });
-      },
+      scrollTop: scrollToTop,
     }),
-    [bindToDocument, isSensorInViewport, scrollSensor],
+    [isSensorInViewport, scrollToTop],
   );
 
   const handleScroll = useDebouncedCallback(() => {
@@ -88,7 +84,11 @@ export const Column: React.FC<ColumnProps> = ({
         bindToDocument ? scrollSensor : null
       }
       <ColumnContext.Provider value={contextValue}>
-        {children}
+        <ColumnScrollSensorContext.Provider
+          value={bindToDocument ? null : scrollSensor}
+        >
+          {children}
+        </ColumnScrollSensorContext.Provider>
       </ColumnContext.Provider>
     </div>
   );
