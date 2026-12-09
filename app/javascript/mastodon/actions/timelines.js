@@ -4,6 +4,7 @@ import { Map as ImmutableMap, List as ImmutableList } from 'immutable';
 import api, { getLinks } from 'mastodon/api';
 import { compareId } from 'mastodon/compare_id';
 import { usePendingItems as preferPendingItems } from 'mastodon/initial_state';
+import { getHomeScrollbarDrag } from 'mastodon/utils/scrollbar_drag';
 
 import { importFetchedStatus, importFetchedStatuses } from './importer';
 import { isNonStatusId, timelineDelete } from './timelines_typed';
@@ -108,7 +109,7 @@ const parseTags = (tags = {}, mode) => {
   });
 };
 
-export function expandTimeline(timelineId, path, params = {}, applyWhenIdle) {
+export function expandTimeline(timelineId, path, params = {}) {
   return async (dispatch, getState) => {
     const timeline = getState().getIn(['timelines', timelineId], ImmutableMap());
     const isLoadingMore = !!params.max_id;
@@ -173,10 +174,11 @@ export function expandTimeline(timelineId, path, params = {}, applyWhenIdle) {
         }
       };
 
-      if (applyWhenIdle) {
+      const scrollbar = timelineId === 'home' ? getHomeScrollbarDrag(getState) : undefined;
+      if (scrollbar?.held) {
         // Keep the response in order with any stream events queued during the drag.
         await new Promise((resolve, reject) => {
-          applyWhenIdle(() => {
+          scrollbar.run(() => {
             try {
               applyPage();
               resolve();
@@ -194,7 +196,7 @@ export function expandTimeline(timelineId, path, params = {}, applyWhenIdle) {
   };
 }
 
-export function fillTimelineGaps(timelineId, path, params = {}, applyWhenIdle) {
+export function fillTimelineGaps(timelineId, path, params = {}) {
   return async (dispatch, getState) => {
     const timeline = getState().getIn(['timelines', timelineId], ImmutableMap());
     const items = timeline.get('items');
@@ -205,12 +207,12 @@ export function fillTimelineGaps(timelineId, path, params = {}, applyWhenIdle) {
 
     // Only expand at most two gaps to avoid doing too many requests
     for (const maxId of gaps) {
-      await dispatch(expandTimeline(timelineId, path, { ...params, maxId }, applyWhenIdle));
+      await dispatch(expandTimeline(timelineId, path, { ...params, maxId }));
     }
   };
 }
 
-export const expandHomeTimeline            = ({ maxId } = {}, applyWhenIdle) => expandTimeline('home', homeTimelinePath, { max_id: maxId, exclude_direct: true }, applyWhenIdle);
+export const expandHomeTimeline            = ({ maxId } = {}) => expandTimeline('home', homeTimelinePath, { max_id: maxId, exclude_direct: true });
 export const expandPublicTimeline          = ({ maxId, onlyMedia, onlyRemote } = {}) => expandTimeline(`public${onlyRemote ? ':remote' : ''}${onlyMedia ? ':media' : ''}`, '/api/v1/timelines/public', { remote: !!onlyRemote, max_id: maxId, only_media: !!onlyMedia });
 export const expandCommunityTimeline       = ({ maxId, onlyMedia } = {}) => expandTimeline(`community${onlyMedia ? ':media' : ''}`, '/api/v1/timelines/public', { local: true, max_id: maxId, only_media: !!onlyMedia });
 export const expandAccountTimeline         = (accountId, { maxId, withReplies, tagged } = {}) => expandTimeline(`account:${accountId}${withReplies ? ':with_replies' : ''}${tagged ? `:${tagged}` : ''}`, `/api/v1/accounts/${accountId}/statuses`, { exclude_replies: !withReplies, exclude_reblogs: withReplies, tagged, max_id: maxId });
@@ -228,7 +230,7 @@ export const expandHashtagTimeline         = (hashtag, { maxId, tags, local } = 
   });
 };
 
-export const fillHomeTimelineGaps      = (applyWhenIdle) => fillTimelineGaps('home', homeTimelinePath, { exclude_direct: true }, applyWhenIdle);
+export const fillHomeTimelineGaps      = () => fillTimelineGaps('home', homeTimelinePath, { exclude_direct: true });
 export const fillPublicTimelineGaps    = ({ onlyMedia, onlyRemote } = {}) => fillTimelineGaps(`public${onlyRemote ? ':remote' : ''}${onlyMedia ? ':media' : ''}`, '/api/v1/timelines/public', { remote: !!onlyRemote, only_media: !!onlyMedia });
 export const fillCommunityTimelineGaps = ({ onlyMedia } = {}) => fillTimelineGaps(`community${onlyMedia ? ':media' : ''}`, '/api/v1/timelines/public', { local: true, only_media: !!onlyMedia });
 export const fillListTimelineGaps      = (id) => fillTimelineGaps(`list:${id}`, `/api/v1/timelines/list/${id}`, {});

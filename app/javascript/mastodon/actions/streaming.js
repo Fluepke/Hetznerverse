@@ -2,7 +2,7 @@
 
 import { getLocale } from '../locales';
 import { connectStream } from '../stream';
-import { trackScrollbarDrag } from '../utils/scrollbar_drag';
+import { trackHomeScrollbarDrag } from '../utils/scrollbar_drag';
 
 import {
   fetchAnnouncements,
@@ -37,8 +37,7 @@ const randomUpTo = max =>
  * @typedef {import('mastodon/store').AppDispatch} Dispatch
  * @typedef {import('mastodon/store').GetState} GetState
  * @typedef {import('redux').UnknownAction} UnknownAction
- * @typedef {(update: () => void) => void} ApplyWhenIdle
- * @typedef {(dispatch: Dispatch, getState: GetState, applyWhenIdle: ApplyWhenIdle) => Promise<void>} FallbackFunction
+ * @typedef {(dispatch: Dispatch, getState: GetState) => Promise<void>} FallbackFunction
  */
 
 /**
@@ -51,7 +50,7 @@ const randomUpTo = max =>
  * @param {Object.<string, string>} params
  * @param {Object} options
  * @param {FallbackFunction} [options.fallback]
- * @param {(applyWhenIdle: ApplyWhenIdle) => UnknownAction} [options.fillGaps]
+ * @param {() => UnknownAction} [options.fillGaps]
  * @param {(status: object) => boolean} [options.accept]
  * @returns {StreamThunk}
  */
@@ -62,7 +61,7 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
   const bogusQuotePolicy = channelName.startsWith('public') || channelName.startsWith('hashtag');
   const batch = timelineId === 'home';
 
-  /** @param {ReturnType<typeof trackScrollbarDrag>} [scrollbar] */
+  /** @param {ReturnType<typeof trackHomeScrollbarDrag>} [scrollbar] */
   const connect = (scrollbar) => connectStream(channelName, params, (dispatch, getState) => {
     // @ts-ignore
     const locale = getState().getIn(['meta', 'locale']);
@@ -85,7 +84,7 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
         applyWhenScrollbarIdle(() => {
           if (pollingId !== timer) return;
 
-          void fallback(dispatch, getState, applyWhenScrollbarIdle).then(() => {
+          void fallback(dispatch, getState).then(() => {
             if (pollingId === timer) scheduleFallback(fallback, 20000 + randomUpTo(20000));
           });
         });
@@ -100,7 +99,7 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
 
         applyWhenScrollbarIdle(() => {
           dispatch(connectTimeline(timelineId));
-          if (options.fillGaps) dispatch(options.fillGaps(applyWhenScrollbarIdle));
+          if (options.fillGaps) dispatch(options.fillGaps());
         });
       },
 
@@ -175,7 +174,7 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
   });
 
   return (dispatch, getState) => {
-    const scrollbar = timelineId === 'home' ? trackScrollbarDrag() : undefined;
+    const scrollbar = timelineId === 'home' ? trackHomeScrollbarDrag(getState) : undefined;
     try {
       const disconnect = connect(scrollbar)(dispatch, getState);
       return () => {
@@ -191,11 +190,9 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
 
 /**
  * @param {Dispatch} dispatch
- * @param {GetState} _getState
- * @param {ApplyWhenIdle} applyWhenIdle
  */
-async function refreshHomeTimelineAndNotification(dispatch, _getState, applyWhenIdle) {
-  await dispatch(expandHomeTimeline({ maxId: undefined }, applyWhenIdle));
+async function refreshHomeTimelineAndNotification(dispatch) {
+  await dispatch(expandHomeTimeline());
 
   // TODO: polling for merged notifications
   try {

@@ -1,6 +1,17 @@
+import type { GetState } from '@/mastodon/store';
+
+const homeScrollbarDrags = new WeakMap<
+  GetState,
+  ReturnType<typeof trackHomeScrollbarDrag>
+>();
+
+export function getHomeScrollbarDrag(getState: GetState) {
+  return homeScrollbarDrags.get(getState);
+}
+
 // The document scrollbar may consume pointer events (for example with an
 // overlay scrollbar). Only defer when the browser reports a press in its gutter.
-export function trackScrollbarDrag() {
+export function trackHomeScrollbarDrag(getState: GetState) {
   const listeners = new AbortController();
   const deferred: (() => void)[] = [];
   let drag: AbortController | undefined;
@@ -48,14 +59,21 @@ export function trackScrollbarDrag() {
     { capture: true, signal: listeners.signal },
   );
 
-  return {
+  const tracker = {
+    get held() {
+      return drag !== undefined;
+    },
     run(update: () => void) {
       if (drag) deferred.push(update);
       else update();
     },
     dispose() {
       listeners.abort();
+      if (homeScrollbarDrags.get(getState) === tracker)
+        homeScrollbarDrags.delete(getState);
       release();
     },
   };
+  homeScrollbarDrags.set(getState, tracker);
+  return tracker;
 }
