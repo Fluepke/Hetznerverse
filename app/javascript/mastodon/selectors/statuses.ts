@@ -12,7 +12,7 @@ import type {
 import type { RootState } from '@/mastodon/store';
 import { createAppSelector } from '@/mastodon/store/typed_functions';
 
-import { getPlainAccount, selectIsAccountLocal } from './accounts';
+import { getPlainAccount } from './accounts';
 import { selectStatusFilters } from './filters';
 
 export const getStatusList = createAppSelector(
@@ -121,22 +121,13 @@ export const selectStatusLoadingState = createAppSelector(
   },
 );
 
-export const selectStatusConditions = createAppSelector(
-  [
-    selectPlainStatus,
-    (state) => state.meta.get('me', null) as string | null,
-    (state, statusId: string) =>
-      state.statuses.getIn([
-        state.statuses.getIn([statusId, 'quote', 'quoted_status']),
-        'account',
-      ]) as string | undefined | null,
-    (state, statusId: string) =>
-      selectIsAccountLocal(
-        state,
-        state.statuses.getIn([statusId, 'account']) as string,
-      ),
-  ],
-  (status, userId, quotedAccountId, isLocal) => {
+const buildStatusConditions = weakMapMemoize(
+  (
+    status: StatusShape | null,
+    userId: string | null,
+    quotedAccountId: unknown,
+    isLocal: boolean,
+  ) => {
     const isPublic =
       !!status && ['public', 'unlisted'].includes(status.visibility);
     const isMine = status?.account === userId;
@@ -165,11 +156,48 @@ export const selectStatusConditions = createAppSelector(
     };
   },
 );
+
+const getStatusConditions = weakMapMemoize(
+  (
+    statuses: RootState['statuses'],
+    accounts: RootState['accounts'],
+    userId: string | null,
+    statusId: string,
+  ) => {
+    const raw = statuses.get(statusId);
+    const status = getPlainStatus(raw);
+    const authorId = raw?.get('account');
+    const author =
+      typeof authorId === 'string' ? accounts.get(authorId) : undefined;
+    const quotedId = status?.quote?.quoted_status;
+    const quotedAccountId = quotedId
+      ? statuses.get(quotedId)?.get('account')
+      : undefined;
+    return buildStatusConditions(
+      status,
+      userId,
+      quotedAccountId,
+      !!author && author.get('username') === author.get('acct'),
+    );
+  },
+);
+
+const getCurrentUserId = weakMapMemoize(
+  (meta: RootState['meta']) => meta.get('me', null) as string | null,
+);
+
+export const selectStatusConditions = (state: RootState, statusId: string) =>
+  getStatusConditions(
+    state.statuses,
+    state.accounts,
+    getCurrentUserId(state.meta),
+    statusId,
+  );
+
 export type StatusConditions = ReturnType<typeof selectStatusConditions>;
 
-export const selectStatusInteractions = createAppSelector(
-  [(_, statusId: string) => statusId, selectStatusConditions],
-  (statusId, conditionals) => {
+const getStatusInteractions = weakMapMemoize(
+  (conditionals: StatusConditions, statusId: string) => {
     function addAllowed(conditions: Partial<typeof conditionals>) {
       return {
         ...conditions,
@@ -215,6 +243,10 @@ export const selectStatusInteractions = createAppSelector(
     };
   },
 );
+
+export const selectStatusInteractions = (state: RootState, statusId: string) =>
+  getStatusInteractions(selectStatusConditions(state, statusId), statusId);
+
 export type StatusInteractions = ReturnType<typeof selectStatusInteractions>;
 
 export const selectStatusInteractionsAllowed = createAppSelector(
