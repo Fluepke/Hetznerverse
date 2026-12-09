@@ -31,7 +31,7 @@ export const LinkCard: React.FC<{
   status: ExpandedStatusShape;
 }> = ({ card, status }) => {
   const { variant } = useStatusContext();
-  const lazyLoad = variant === 'feed';
+  const lazyLoad = variant === 'feed' || variant === 'thread';
 
   if (card.type === 'video' || (card.image && card.width > card.height)) {
     return <LinkEmbedCard card={card} status={status} lazyLoad={lazyLoad} />;
@@ -65,10 +65,7 @@ export const LinkCard: React.FC<{
         <CardBody isDescription>{card.description}</CardBody>
       )}
 
-      <LinkCardAuthors
-        authors={card.authors}
-        lazyLoad={lazyLoad || variant === 'thread'}
-      />
+      <LinkCardAuthors authors={card.authors} lazyLoad={lazyLoad} />
     </Card>
   );
 };
