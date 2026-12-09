@@ -88,13 +88,8 @@ export function htmlStringToComponents<Arg extends Record<string, unknown>>(
     extraArgs = {} as Arg,
   } = options;
 
-  while (queue.length > 0) {
-    const item = queue.shift();
-    if (!item) {
-      break;
-    }
-
-    const { node, parent, depth } = item;
+  // The iterator visits children appended to the queue in breadth-first order.
+  for (const { node, parent, depth } of queue) {
     // If maxDepth is exceeded, skip processing this node.
     if (depth > maxDepth) {
       continue;
