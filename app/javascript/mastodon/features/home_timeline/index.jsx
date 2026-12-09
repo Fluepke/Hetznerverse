@@ -29,13 +29,16 @@ const messages = defineMessages({
   hide_announcements: { id: 'home.hide_announcements', defaultMessage: 'Hide announcements' },
 });
 
-const mapStateToProps = state => ({
-  hasUnread: state.getIn(['timelines', 'home', 'unread']) > 0,
-  isPartial: state.getIn(['timelines', 'home', 'isPartial']),
-  hasAnnouncements: !state.getIn(['announcements', 'items']).isEmpty(),
-  unreadAnnouncements: state.getIn(['announcements', 'items']).count(item => !item.get('read')),
-  showAnnouncements: state.getIn(['announcements', 'show']),
-});
+const hasUnread = home => home?.get('unread') > 0;
+const isPartial = home => home?.get('isPartial');
+
+const mapStateToProps = state => {
+  const home = state.timelines.get('home');
+  return {
+    hasUnread: hasUnread(home),
+    isPartial: isPartial(home),
+  };
+};
 
 class HomeTimeline extends PureComponent {
   static propTypes = {
@@ -46,9 +49,6 @@ class HomeTimeline extends PureComponent {
     isPartial: PropTypes.bool,
     columnId: PropTypes.string,
     multiColumn: PropTypes.bool,
-    hasAnnouncements: PropTypes.bool,
-    unreadAnnouncements: PropTypes.number,
-    showAnnouncements: PropTypes.bool,
     matchesBreakpoint: PropTypes.bool,
   };
 
@@ -156,4 +156,13 @@ class HomeTimeline extends PureComponent {
 
 }
 
-export default connect(mapStateToProps)(withBreakpoint(withIdentity(injectIntl(HomeTimeline))));
+export default connect(mapStateToProps, null, null, {
+  areStatesEqual(next, previous) {
+    if (next.timelines === previous.timelines) return true;
+
+    const home = next.timelines.get('home');
+    const previousHome = previous.timelines.get('home');
+    return home === previousHome ||
+      (hasUnread(home) === hasUnread(previousHome) && isPartial(home) === isPartial(previousHome));
+  },
+})(withBreakpoint(withIdentity(injectIntl(HomeTimeline))));
