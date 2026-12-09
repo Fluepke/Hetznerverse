@@ -8,6 +8,7 @@ import scheduleIdleTask from '../../features/ui/util/schedule_idle_task';
 import { Article } from './components';
 
 const getArticleContents = weakMapMemoize((children, hidden) => children && cloneElement(children, { hidden }));
+const OFFSCREEN_GRACE_MS = 250;
 
 export default class IntersectionObserverArticle extends Component {
 
@@ -24,6 +25,8 @@ export default class IntersectionObserverArticle extends Component {
     isIntersecting: false,
     isHidden: false, // set to true in requestIdleCallback to trigger un-render
   };
+
+  hideTimeout = null;
 
   shouldComponentUpdate (nextProps, nextState) {
     const isUnrendered = !this.state.isIntersecting && (this.state.isHidden || !!this.props.cachedHeight);
@@ -66,6 +69,7 @@ export default class IntersectionObserverArticle extends Component {
   componentDidUpdate () {}
 
   componentWillUnmount () {
+    clearTimeout(this.hideTimeout);
     const { intersectionObserverWrapper } = this.props;
     intersectionObserverWrapper.unobserve(this.node);
 
@@ -75,15 +79,39 @@ export default class IntersectionObserverArticle extends Component {
   handleIntersection = (entry) => {
     const wasIntersecting = this.entry?.isIntersecting ?? false;
     this.entry = entry;
-    if (entry.isIntersecting !== wasIntersecting) {
-      this.setState({ isIntersecting: entry.isIntersecting, isHidden: false });
+
+    if (wasIntersecting && !entry.isIntersecting) {
+      // Avoid replacing a post with a placeholder during a quick reversal.
+      this.hideTimeout = setTimeout(this.hideAfterLeaving, OFFSCREEN_GRACE_MS);
+      return;
     }
 
+    if (entry.isIntersecting && this.hideTimeout !== null) {
+      clearTimeout(this.hideTimeout);
+      this.hideTimeout = null;
+    } else if (entry.isIntersecting !== wasIntersecting) {
+      this.updateVisibility(entry);
+    }
+
+    this.scheduleIntersectionUpdate();
+  };
+
+  hideAfterLeaving = () => {
+    this.hideTimeout = null;
+    this.updateVisibility(this.entry);
+    this.scheduleIntersectionUpdate();
+  };
+
+  updateVisibility (entry) {
+    this.setState({ isIntersecting: entry.isIntersecting, isHidden: false });
+  }
+
+  scheduleIntersectionUpdate () {
     if (!this.intersectionUpdateScheduled) {
       this.intersectionUpdateScheduled = true;
       scheduleIdleTask(this.updateAfterIntersection);
     }
-  };
+  }
 
   handleResize = (height) => {
     // The inline height belongs to the placeholder. Keep the last real measurement.
