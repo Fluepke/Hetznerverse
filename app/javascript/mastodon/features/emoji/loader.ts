@@ -9,6 +9,7 @@ import {
   putCacheValue,
   putLegacyShortcodes,
   loadCacheValue,
+  hasEmojiLocaleData,
 } from './database';
 import { toSupportedLocale, toValidCacheKey } from './locale';
 import type { CustomEmojiData } from './types';
@@ -31,31 +32,37 @@ async function importEmojiDataImpl(locale: Locale, shortcodes: boolean) {
     shortcodes ? ' and shortcodes' : '',
   );
 
-  let emojis = await fetchIfNotLoaded<CompactEmoji[]>({
-    key: locale,
-    path: localeToEmojiPath(locale),
-  });
-  if (!emojis) {
+  const path = localeToEmojiPath(locale);
+  if (
+    (await loadCacheValue(locale)) === path &&
+    (await hasEmojiLocaleData(locale))
+  ) {
     return;
   }
 
+  const response = await fetchAndCheckEtag({ path });
+  if (!response) return;
+  const emojis = (await response.json()) as CompactEmoji[];
   const shortcodesData: ShortcodesDataset[] = [];
   if (shortcodes) {
-    const shortcodesResponse = await fetchIfNotLoaded<ShortcodesDataset>({
-      key: `${locale}-shortcodes`,
+    const shortcodesResponse = await fetchAndCheckEtag({
       path: localeToShortcodesPath(locale),
     });
     if (shortcodesResponse) {
-      shortcodesData.push(shortcodesResponse);
+      shortcodesData.push(
+        (await shortcodesResponse.json()) as ShortcodesDataset,
+      );
     } else {
       throw new Error(`No shortcodes data found for locale ${locale}`);
     }
   }
 
-  emojis = joinShortcodes(emojis, shortcodesData);
-
-  await putEmojiData(emojis, locale);
-  return emojis;
+  const localized = joinShortcodes(emojis, shortcodesData);
+  await putEmojiData(localized, locale);
+  // The worker and window are separate importers. Publish cache freshness
+  // only once the locale data and its shortcodes are available together.
+  await putCacheValue(locale, path);
+  return localized;
 }
 
 export async function importCustomEmojiData() {

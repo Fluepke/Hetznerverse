@@ -11,7 +11,9 @@ import {
   putCustomEmojiData,
   putLegacyShortcodes,
   loadLegacyShortcodesByShortcode,
+  loadCacheValue,
 } from './database';
+import { importEmojiData } from './loader';
 
 function rawEmojiFactory(data: Partial<CompactEmoji> = {}): CompactEmoji {
   const factory = unicodeEmojiFactory();
@@ -30,6 +32,58 @@ describe('emoji database', () => {
   afterEach(() => {
     testClear();
     indexedDB = new IDBFactory();
+    vi.unstubAllGlobals();
+  });
+
+  test('recovers a locale whose cached path has no stored emoji', async () => {
+    const emoji = rawEmojiFactory();
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json([emoji]))
+      .mockResolvedValueOnce(Response.json([emoji]))
+      .mockResolvedValueOnce(
+        Response.json({ [emoji.hexcode]: ['new_shortcode'] }),
+      );
+    vi.stubGlobal('fetch', fetch);
+
+    await importEmojiData('en', false);
+    const { db } = await testGet();
+    await db.clear('en');
+
+    await importEmojiData('en');
+
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect((await db.get('en', emoji.hexcode))?.shortcodes).toContain(
+      'new_shortcode',
+    );
+  });
+
+  test('publishes the locale cache only after the combined data is written', async () => {
+    const emoji = rawEmojiFactory();
+    const { promise: shortcodes, resolve: release } =
+      Promise.withResolvers<Response>();
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json([emoji]))
+      .mockReturnValueOnce(shortcodes);
+    vi.stubGlobal('fetch', fetch);
+
+    const importing = importEmojiData('de');
+    try {
+      await vi.waitFor(() => {
+        expect(fetch).toHaveBeenCalledTimes(2);
+      });
+      await expect(loadCacheValue('de')).resolves.toBeUndefined();
+    } finally {
+      release(Response.json({ [emoji.hexcode]: ['new_shortcode'] }));
+      await importing;
+    }
+
+    const { db } = await testGet();
+    expect((await db.get('de', emoji.hexcode))?.shortcodes).toContain(
+      'new_shortcode',
+    );
+    await expect(loadCacheValue('de')).resolves.toEqual(expect.any(String));
   });
 
   describe('putEmojiData', () => {

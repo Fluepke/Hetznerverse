@@ -61,7 +61,6 @@ export async function rawSearch(query: string, locale: Locale, prefix = true) {
 }
 
 export async function putEmojiData(emojis: CompactEmoji[], locale: Locale) {
-  loadedLocales.add(locale);
   const db = await loadDB();
   const trx = db.transaction(locale, 'readwrite');
   await trx.store.clear();
@@ -72,6 +71,14 @@ export async function putEmojiData(emojis: CompactEmoji[], locale: Locale) {
       .map((emoji) => trx.store.put(transformEmojiData(emoji, segmenter))),
   );
   await trx.done;
+  loadedLocales.add(locale);
+}
+
+export async function hasEmojiLocaleData(locale: Locale) {
+  const db = await loadDB();
+  const loaded = (await db.count(locale)) > 0;
+  if (loaded) loadedLocales.add(locale);
+  return loaded;
 }
 
 export async function putCustomEmojiData({

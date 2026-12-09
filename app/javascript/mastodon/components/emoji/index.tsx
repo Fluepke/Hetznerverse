@@ -43,11 +43,14 @@ export const Emoji: FC<EmojiProps> = ({
 
   // If we don't have data, then load emoji data asynchronously.
   const appState = useEmojiAppState();
+  const renderNative =
+    state?.type === EMOJI_TYPE_UNICODE &&
+    !shouldRenderImage({ type: state.type, code }, appState.mode);
   useEffect(() => {
-    if (state !== null) {
+    if (state !== null && !renderNative && !isStateLoaded(state)) {
       void loadEmojiDataToState(state, appState.currentLocale).then(setState);
     }
-  }, [appState.currentLocale, state]);
+  }, [appState.currentLocale, renderNative, state]);
 
   const animate = useContext(AnimateEmojiContext);
 
@@ -58,6 +61,10 @@ export const Emoji: FC<EmojiProps> = ({
   // If the code is invalid or we otherwise know it's not valid, show the fallback.
   if (!state) {
     return fallback;
+  }
+
+  if (renderNative) {
+    return state.data?.unicode ?? code;
   }
 
   if (!isStateLoaded(state)) {
