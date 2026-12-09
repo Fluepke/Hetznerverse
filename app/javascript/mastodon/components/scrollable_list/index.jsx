@@ -68,6 +68,7 @@ class ScrollableList extends PureComponent {
   };
 
   intersectionObserverWrapper = new IntersectionObserverWrapper();
+  articlePositions = new WeakMap();
 
   canLoadMore () {
     const { hasMore, isLoading, onLoadMore } = this.props;
@@ -366,10 +367,13 @@ class ScrollableList extends PureComponent {
     for (const article of this.listNode.children) {
       if (!this.intersectionObserverWrapper.isObserved(article)) continue;
 
-      const value = String(++position);
-      const previous = article.getAttribute('aria-posinset');
-      if (previous !== value) article.setAttribute('aria-posinset', value);
-      if (sizeChanged || previous === null) article.setAttribute('aria-setsize', size);
+      position++;
+      const previous = this.articlePositions.get(article);
+      if (previous !== position) {
+        this.articlePositions.set(article, position);
+        article.setAttribute('aria-posinset', String(position));
+      }
+      if (sizeChanged || previous === undefined) article.setAttribute('aria-setsize', size);
     }
   }
 
