@@ -6,6 +6,8 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import classNames from 'classnames';
 import { Link } from 'react-router-dom';
 
+import { lruMemoize } from '@reduxjs/toolkit';
+
 import { shouldPolyfill } from '@formatjs/intl-durationformat/should-polyfill.js';
 import { PlayIcon } from '@phosphor-icons/react';
 
@@ -210,9 +212,6 @@ const QuotedStatusBody: React.FC<{
       ApiImageAttachmentJSON | ApiGifvAttachmentJSON
     > => attachment.type === 'gifv' || attachment.type === 'image',
   );
-  const duration = useMediaDuration(
-    status.spoilerHtml ? undefined : mainAttachment?.meta?.original?.duration,
-  );
   const sensitive = status.sensitive;
 
   const poll = useAppSelector((state) => state.polls[status.poll ?? '']);
@@ -299,12 +298,9 @@ const QuotedStatusBody: React.FC<{
           className={classNames(classes.media, classes.spoiler)}
           aria-label={mainAttachment.description}
         >
-          <FormattedMessage
-            id='compose.quote.audio'
-            defaultMessage='Audio file {duration}'
-            values={{
-              duration: duration ? `(${duration})` : '',
-            }}
+          <QuotedMediaDuration
+            seconds={mainAttachment.meta?.original?.duration}
+            audio
           />
         </div>
       )}
@@ -321,7 +317,9 @@ const QuotedStatusBody: React.FC<{
             <div className={classes.videoDuration}>
               <Icon icon={PlayIcon} weight='fill' />
 
-              {duration}
+              <QuotedMediaDuration
+                seconds={mainAttachment.meta?.original?.duration}
+              />
             </div>
           </StatusImage>
         </div>
@@ -352,7 +350,22 @@ const QuotedStatusBody: React.FC<{
 
 let durationPolyfill: Promise<boolean> | undefined;
 
+// Quote previews remount as they scroll back into view.
+const formatMediaDuration = lruMemoize(
+  (intl: ReturnType<typeof useIntl>, totalSeconds: number) =>
+    intl.formatDuration(
+      {
+        hours: Math.floor(totalSeconds / 3600),
+        minutes: Math.floor((totalSeconds % 3600) / 60),
+        seconds: totalSeconds % 60,
+      },
+      { style: 'digital', hoursDisplay: 'auto' },
+    ),
+  { maxSize: 128 },
+);
+
 function useMediaDuration(duration: number | undefined) {
+  const intl = useIntl();
   const [hasFormatter, setHasFormatter] = useState(() => !shouldPolyfill());
 
   useEffect(() => {
@@ -376,21 +389,30 @@ function useMediaDuration(duration: number | undefined) {
     };
   }, [duration, hasFormatter]);
 
-  return useMemo(() => {
-    if (!duration || !hasFormatter) return '';
-
-    const formatter = new Intl.DurationFormat(document.documentElement.lang, {
-      style: 'digital',
-      hoursDisplay: 'auto',
-    });
-    const totalSeconds = Math.floor(duration);
-    return formatter.format({
-      hours: Math.floor(totalSeconds / 3600),
-      minutes: Math.floor((totalSeconds % 3600) / 60),
-      seconds: totalSeconds % 60,
-    });
-  }, [duration, hasFormatter]);
+  return useMemo(
+    () =>
+      duration && hasFormatter
+        ? formatMediaDuration(intl, Math.floor(duration))
+        : '',
+    [duration, hasFormatter, intl],
+  );
 }
+
+const QuotedMediaDuration: React.FC<{
+  seconds?: number;
+  audio?: boolean;
+}> = ({ seconds, audio }) => {
+  const duration = useMediaDuration(seconds);
+  return audio ? (
+    <FormattedMessage
+      id='compose.quote.audio'
+      defaultMessage='Audio file {duration}'
+      values={{ duration: duration ? `(${duration})` : '' }}
+    />
+  ) : (
+    duration
+  );
+};
 
 const QuotedStatusLink: React.FC<{
   status: AccountStatusShape;
