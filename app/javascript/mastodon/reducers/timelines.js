@@ -282,6 +282,14 @@ export default function timelines(state = initialState, action) {
     return expandNormalizedTimeline(state, action.timeline, ids, action.next, action.partial, action.isLoadingRecent, action.usePendingItems, action.resolvedGapAfter);
   }
   case importStatusEntities.type: {
+    const updates = action.payload.timelineUpdates;
+    if (updates) {
+      return state.withMutations(map => {
+        for (const update of updates) {
+          updateTimeline(map, update.timeline, update.statusId, update.usePendingItems);
+        }
+      });
+    }
     const update = action.payload.timelineUpdate;
     return update ? updateTimeline(state, update.timeline, update.statusId, update.usePendingItems) : state;
   }

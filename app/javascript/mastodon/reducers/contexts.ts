@@ -215,13 +215,17 @@ export const contextsReducer = createReducer(initialState, (builder) => {
     })
     .addCase(importStatusEntities, (state, action) => {
       const update = action.payload.timelineUpdate;
-      if (!update?.inReplyToId) return;
+      const updates = action.payload.timelineUpdates ?? (update && [update]);
+      if (!updates) return;
 
-      const { inReplyToId, statusId } = update;
-      const siblings = (state.replies[inReplyToId] ??= []);
-      state.inReplyTos[statusId] = inReplyToId;
-      if (!siblings.includes(statusId)) {
-        siblings.push(statusId);
+      for (const { inReplyToId, statusId } of updates) {
+        if (!inReplyToId) continue;
+
+        const siblings = (state.replies[inReplyToId] ??= []);
+        state.inReplyTos[statusId] = inReplyToId;
+        if (!siblings.includes(statusId)) {
+          siblings.push(statusId);
+        }
       }
     });
 });

@@ -16,6 +16,7 @@ import { updateNotifications } from './notifications';
 import { updateStatus } from './statuses';
 import {
   updateTimeline,
+  updateHeldHomeTimeline,
   deleteFromTimelines,
   expandHomeTimeline,
   connectTimeline,
@@ -80,6 +81,8 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
     const publishReleasedNotifications = () => {
       dispatch({ type: 'notificationGroups/publishReleased' });
     };
+    /** @param {import('../api_types/statuses').ApiStatusJSON[]} statuses */
+    const publishHeldPosts = (statuses) => dispatch(updateHeldHomeTimeline(statuses));
 
     /**
      * @param {FallbackFunction} fallback
@@ -123,6 +126,10 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
         case 'update': {
           // @ts-expect-error
           const status = JSON.parse(data.payload);
+          if (scrollbar?.held && !options.accept && !bogusQuotePolicy) {
+            scrollbar.runPosts(status, publishHeldPosts);
+            break;
+          }
           applyWhenScrollbarIdle(() => dispatch(updateTimeline(timelineId, status, {
             accept: options.accept,
             bogusQuotePolicy,

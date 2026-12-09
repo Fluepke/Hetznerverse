@@ -84,6 +84,48 @@ export function updateTimeline(timeline, status, options = {}) {
   };
 }
 
+/** @param {import('../api_types/statuses').ApiStatusJSON[]} statuses */
+export function updateHeldHomeTimeline(statuses) {
+  return (dispatch, getState) => {
+    if (getState().timelines.getIn(['home', 'isPartial'])) return;
+
+    /** @type {typeof statuses} */
+    let posts = [];
+    const ids = new Set();
+    const flushPosts = () => {
+      if (posts.length === 1) {
+        dispatch(updateTimeline('home', posts[0], { batch: true }));
+      } else if (posts.length > 1) {
+        dispatch(importFetchedStatuses(posts, {
+          batch: true,
+          timelineUpdates: posts.map(status => ({
+            timeline: 'home',
+            statusId: status.id,
+            inReplyToId: status.in_reply_to_id,
+            usePendingItems: preferPendingItems,
+          })),
+        }));
+      }
+      posts = [];
+      ids.clear();
+    };
+
+    for (const status of statuses) {
+      // These imports can update entities shared by another post. Leave them
+      // in stream order, with the original reducer state visible to each.
+      if (ids.has(status.id) || status.reblog || status.quote?.quoted_status ||
+          status.poll || status.filtered?.length || status.tagged_collections.length) {
+        flushPosts();
+        dispatch(updateTimeline('home', status, { batch: true }));
+      } else {
+        posts.push(status);
+        ids.add(status.id);
+      }
+    }
+    flushPosts();
+  };
+}
+
 export function deleteFromTimelines(id, { batch = false } = {}) {
   return (dispatch, getState) => {
     const state = getState();

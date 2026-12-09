@@ -107,10 +107,20 @@ export function importFetchedStatuses(statuses, options = {}) {
       }
     }
 
-    statuses.forEach(processStatus);
+    const orderedAccounts = options.timelineUpdates ? [] : null;
+    for (const status of statuses) {
+      processStatus(status);
+      if (orderedAccounts) {
+        // Keep the account snapshots in the same order as individual events.
+        for (const account of prepareAccounts(accounts.values(), emojiGroups)) {
+          orderedAccounts.push(account);
+        }
+        accounts.clear();
+      }
+    }
 
     if (normalStatuses.size > 0 || leadingAccounts.length || accountBatches?.after.length) {
-      const statusAccounts = prepareAccounts(accounts.values(), emojiGroups);
+      const statusAccounts = orderedAccounts ?? prepareAccounts(accounts.values(), emojiGroups);
       // Keep successive versions of an account in their original import order.
       const importedAccounts = accountBatches
         ? leadingAccounts.concat(statusAccounts, prepareAccounts(accountBatches.after, emojiGroups))
@@ -122,6 +132,7 @@ export function importFetchedStatuses(statuses, options = {}) {
         polls: [...polls.values()],
         statuses: [...normalStatuses.values()],
         ...(options.timelineUpdate && { timelineUpdate: options.timelineUpdate }),
+        ...(options.timelineUpdates && { timelineUpdates: options.timelineUpdates }),
       });
       dispatch(options.batch ? { ...action, meta: { [SHOULD_AUTOBATCH]: true } } : action);
     }

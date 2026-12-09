@@ -1,4 +1,10 @@
+import type { ApiStatusJSON } from '@/mastodon/api_types/statuses';
 import type { GetState } from '@/mastodon/store';
+
+interface DeferredPosts {
+  statuses: ApiStatusJSON[];
+  publish: (statuses: ApiStatusJSON[]) => void;
+}
 
 const homeScrollbarDrags = new WeakMap<
   GetState,
@@ -13,14 +19,17 @@ export function getHomeScrollbarDrag(getState: GetState) {
 // overlay scrollbar). Only defer when the browser reports a press in its gutter.
 export function trackHomeScrollbarDrag(getState: GetState) {
   const listeners = new AbortController();
-  const deferred: (() => void)[] = [];
+  const deferred: ((() => void) | DeferredPosts)[] = [];
   let afterRelease: Set<() => void> | undefined;
   let drag: AbortController | undefined;
 
   function flush() {
     const callbacks = afterRelease;
     afterRelease = undefined;
-    for (const update of deferred.splice(0)) update();
+    for (const update of deferred.splice(0)) {
+      if (typeof update === 'function') update();
+      else update.publish(update.statuses);
+    }
     if (callbacks) {
       for (const notify of callbacks) notify();
     }
@@ -76,6 +85,17 @@ export function trackHomeScrollbarDrag(getState: GetState) {
       } else {
         update();
       }
+    },
+    runPosts(status: ApiStatusJSON, publish: DeferredPosts['publish']) {
+      if (!drag) {
+        publish([status]);
+        return;
+      }
+
+      const previous = deferred.at(-1);
+      if (typeof previous === 'object' && previous.publish === publish)
+        previous.statuses.push(status);
+      else deferred.push({ statuses: [status], publish });
     },
     dispose() {
       listeners.abort();
