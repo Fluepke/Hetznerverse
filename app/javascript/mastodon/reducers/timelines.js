@@ -83,6 +83,25 @@ const appendTimelinePage = (items, page) => {
   return next;
 };
 
+const revealPendingTimelineItems = (items, pending) => {
+  // Keep the existing position of posts also returned by a catch-up page.
+  const additions = [];
+  for (const id of pending) {
+    if (isNonStatusId(id) || !hasTimelineStatus(items, id)) additions.push(id);
+  }
+  if (!additions.length) return items;
+
+  // Keep the loaded tail, which can still contain the post the reader was on.
+  const updated = items.withMutations(list => {
+    for (let index = additions.length - 1; index >= 0; index--) {
+      list.unshift(additions[index]);
+    }
+  });
+  const indexedIds = indexedTimelineIds.get(items);
+  if (indexedIds) indexedTimelineIds.set(updated, indexedIds.union(additions));
+  return updated;
+};
+
 const expandNormalizedTimeline = (state, timeline, newIds, next, isPartial, isLoadingRecent, usePendingItems, resolvedGapAfter) => {
   // This method is pretty tricky because:
   // - existing items in the timeline might be out of order
@@ -270,8 +289,12 @@ const reconnectTimeline = (state, usePendingItems) => {
 export default function timelines(state = initialState, action) {
   switch(action.type) {
   case TIMELINE_LOAD_PENDING:
-    return state.update(action.timeline, initialTimeline, map =>
-      map.update('items', list => map.get('pendingItems').concat(list.take(40))).set('pendingItems', ImmutableList()).set('unread', 0));
+    return state.update(action.timeline, initialTimeline, map => map.withMutations(timeline => {
+      const pending = timeline.get('pendingItems');
+      timeline.update('items', items => revealPendingTimelineItems(items, pending));
+      timeline.set('pendingItems', ImmutableList());
+      timeline.set('unread', 0);
+    }));
   case TIMELINE_EXPAND_REQUEST:
     return state.update(action.timeline, initialTimeline, map => map.set('isLoading', true));
   case TIMELINE_EXPAND_FAIL:
