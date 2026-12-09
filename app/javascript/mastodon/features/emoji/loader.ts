@@ -23,7 +23,16 @@ export async function importEmojiData(localeString: string, shortcodes = true) {
   return importEmojiDataOnce(locale, shortcodes);
 }
 
-const importEmojiDataOnce = onceAsyncByArgs(importEmojiDataImpl);
+const importEmojiDataOnce = onceAsyncByArgs(
+  (locale: Locale, shortcodes: boolean) => {
+    const load = () => importEmojiDataImpl(locale, shortcodes);
+    // Both the worker and the window can discover a missing locale.
+    // Check the cache and populate it while holding the same origin-wide lock.
+    return typeof navigator.locks === 'undefined'
+      ? load()
+      : navigator.locks.request(`mastodon-emoji-locale-${locale}`, load);
+  },
+);
 
 async function importEmojiDataImpl(locale: Locale, shortcodes: boolean) {
   log(
@@ -40,24 +49,25 @@ async function importEmojiDataImpl(locale: Locale, shortcodes: boolean) {
     return;
   }
 
-  const response = await fetchAndCheckEtag({ path });
+  const [response, shortcodesResponse] = await Promise.all([
+    fetchAndCheckEtag({ path }),
+    shortcodes
+      ? fetchAndCheckEtag({ path: localeToShortcodesPath(locale) })
+      : null,
+  ]);
   if (!response) return;
-  const emojis = (await response.json()) as CompactEmoji[];
-  const shortcodesData: ShortcodesDataset[] = [];
-  if (shortcodes) {
-    const shortcodesResponse = await fetchAndCheckEtag({
-      path: localeToShortcodesPath(locale),
-    });
-    if (shortcodesResponse) {
-      shortcodesData.push(
-        (await shortcodesResponse.json()) as ShortcodesDataset,
-      );
-    } else {
-      throw new Error(`No shortcodes data found for locale ${locale}`);
-    }
+  if (shortcodes && !shortcodesResponse) {
+    throw new Error(`No shortcodes data found for locale ${locale}`);
   }
+  const [emojis, shortcodesData] = await Promise.all([
+    response.json() as Promise<CompactEmoji[]>,
+    shortcodesResponse?.json() as Promise<ShortcodesDataset> | undefined,
+  ]);
 
-  const localized = joinShortcodes(emojis, shortcodesData);
+  const localized = joinShortcodes(
+    emojis,
+    shortcodesData ? [shortcodesData] : [],
+  );
   await putEmojiData(localized, locale);
   // The worker and window are separate importers. Publish cache freshness
   // only once the locale data and its shortcodes are available together.

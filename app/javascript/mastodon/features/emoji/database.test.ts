@@ -63,11 +63,13 @@ describe('emoji database', () => {
 
   test('publishes the locale cache only after the combined data is written', async () => {
     const emoji = rawEmojiFactory();
+    const { promise: compact, resolve: releaseCompact } =
+      Promise.withResolvers<Response>();
     const { promise: shortcodes, resolve: release } =
       Promise.withResolvers<Response>();
     const fetch = vi
       .fn()
-      .mockResolvedValueOnce(Response.json([emoji]))
+      .mockReturnValueOnce(compact)
       .mockReturnValueOnce(shortcodes);
     vi.stubGlobal('fetch', fetch);
 
@@ -78,6 +80,7 @@ describe('emoji database', () => {
       });
       await expect(loadCacheValue('de')).resolves.toBeUndefined();
     } finally {
+      releaseCompact(Response.json([emoji]));
       release(Response.json({ [emoji.hexcode]: ['new_shortcode'] }));
       await importing;
     }
