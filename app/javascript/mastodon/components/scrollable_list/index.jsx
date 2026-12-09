@@ -21,6 +21,7 @@ import { LoadingIndicator } from '../loading_indicator';
 import { Scrollable, ItemList } from './components';
 
 const articleSelector = 'article[data-id]';
+const pagingDistance = 400;
 
 /**
  *
@@ -100,14 +101,12 @@ class ScrollableList extends PureComponent {
     this.scrollCheckTask = null;
     if (!this.node) return;
 
-    const { onLoadMore, onScrollToTop, onScroll } = this.props;
-    const canLoadMore = this.canLoadMore();
+    const { onScrollToTop, onScroll } = this.props;
+    const canLoadMore = this.canLoadMore() && (!this.pagingFar || document.hidden);
     if (!canLoadMore && !onScrollToTop && !onScroll) return;
 
     const scrollTop = this.getScrollTop();
-    if (canLoadMore && scrollTop > 0 && this.getScrollHeight() - scrollTop - this.getClientHeight() < 400) {
-      onLoadMore();
-    }
+    if (canLoadMore) this.checkPagingDistance(scrollTop);
 
     if (scrollTop < 100 && onScrollToTop) {
       onScrollToTop();
@@ -115,6 +114,12 @@ class ScrollableList extends PureComponent {
       onScroll();
     }
   };
+
+  checkPagingDistance (scrollTop) {
+    if (scrollTop > 0 && this.getScrollHeight() - scrollTop - this.getClientHeight() < pagingDistance) {
+      this.props.onLoadMore();
+    }
+  }
 
   _getScrollingElement = () => {
     if (this.props.bindToDocument) {
@@ -134,6 +139,7 @@ class ScrollableList extends PureComponent {
     this.updateArticlePositions();
     this.attachScrollListener();
     this.attachIntersectionObserver();
+    this.updatePagingObserver();
 
     attachFullscreenListener(this.onFullScreenChange);
 
@@ -270,6 +276,7 @@ class ScrollableList extends PureComponent {
   }
 
   componentDidUpdate (prevProps, prevState, snapshot) {
+    this.updatePagingObserver();
     if (this.listNode !== this.positionedList ||
         this.props.children !== prevProps.children ||
         this.props.hasMore !== prevProps.hasMore ||
@@ -327,6 +334,7 @@ class ScrollableList extends PureComponent {
     this.handleScroll.cancel();
     this.detachScrollListener();
     this.detachIntersectionObserver();
+    this.pagingObserver?.disconnect();
 
     detachFullscreenListener(this.onFullScreenChange);
   }
@@ -347,6 +355,33 @@ class ScrollableList extends PureComponent {
 
   detachIntersectionObserver () {
     this.intersectionObserverWrapper.disconnect();
+  }
+
+  updatePagingObserver () {
+    const root = this.props.bindToDocument ? null : this.node;
+    const target = this.pagingButton;
+    if (root === this.pagingRoot && target === this.pagingTarget) return;
+
+    this.pagingObserver?.disconnect();
+    this.pagingObserver = null;
+    this.pagingFar = false;
+    this.pagingRoot = root;
+    this.pagingTarget = target;
+    if (!target || !this.node) return;
+
+    this.pagingObserver = new IntersectionObserver(([entry], observer) => {
+      if (observer !== this.pagingObserver || !entry) return;
+      const wasFar = this.pagingFar;
+      this.pagingFar = !!entry.rootBounds && entry.boundingClientRect.top > entry.rootBounds.bottom;
+
+      // Recheck without waiting for the scroll throttle if a fast jump arrived
+      // before its observation. A pending scroll check can do the same work.
+      if (wasFar && !this.pagingFar && this.canLoadMore() &&
+          this.scrollCheckFrame == null && this.scrollCheckTask == null) {
+        this.checkPagingDistance(this.getScrollTop());
+      }
+    }, { root, rootMargin: `0px 0px ${pagingDistance}px` });
+    this.pagingObserver.observe(target);
   }
 
   attachScrollListener () {
@@ -384,6 +419,10 @@ class ScrollableList extends PureComponent {
 
   setListRef = (node) => {
     this.listNode = node;
+  };
+
+  setPagingButton = (node) => {
+    this.pagingButton = node;
   };
 
   updateArticlePositions () {
@@ -481,7 +520,7 @@ class ScrollableList extends PureComponent {
     const saveHeightKey = trackScroll ? `${locationKey}:${scrollKey}` : null;
     const articles = showLoading ? null : this.getArticles(children, saveHeightKey, cachedMediaWidth, keyedChildren);
 
-    const loadMore     = canPage ? <LoadMore visible={!isLoading} onClick={this.handleLoadMore} /> : null;
+    const loadMore     = canPage ? <LoadMore ref={this.setPagingButton} visible={!isLoading} onClick={this.handleLoadMore} /> : null;
     const loadPending  = (numPending > 0) ? <LoadPending count={numPending} onClick={this.handleLoadPending} /> : null;
     let scrollableArea = null;
 

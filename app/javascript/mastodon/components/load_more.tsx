@@ -3,12 +3,14 @@ import { FormattedMessage } from 'react-intl';
 import { LoadingIndicator } from './loading_indicator';
 
 interface Props {
+  ref?: React.Ref<HTMLButtonElement>;
   onClick: (event: React.MouseEvent) => void;
   disabled?: boolean;
   visible?: boolean;
   loading?: boolean;
 }
 export const LoadMore: React.FC<Props> = ({
+  ref,
   onClick,
   disabled,
   visible = true,
@@ -16,6 +18,7 @@ export const LoadMore: React.FC<Props> = ({
 }) => {
   return (
     <button
+      ref={ref}
       type='button'
       className='load-more'
       disabled={disabled || loading || !visible}
