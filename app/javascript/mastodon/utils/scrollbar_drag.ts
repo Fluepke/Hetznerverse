@@ -14,10 +14,16 @@ export function getHomeScrollbarDrag(getState: GetState) {
 export function trackHomeScrollbarDrag(getState: GetState) {
   const listeners = new AbortController();
   const deferred: (() => void)[] = [];
+  let afterRelease: Set<() => void> | undefined;
   let drag: AbortController | undefined;
 
   function flush() {
+    const callbacks = afterRelease;
+    afterRelease = undefined;
     for (const update of deferred.splice(0)) update();
+    if (callbacks) {
+      for (const notify of callbacks) notify();
+    }
   }
 
   function release() {
@@ -63,9 +69,13 @@ export function trackHomeScrollbarDrag(getState: GetState) {
     get held() {
       return drag !== undefined;
     },
-    run(update: () => void) {
-      if (drag) deferred.push(update);
-      else update();
+    run(update: () => void, onRelease?: () => void) {
+      if (drag) {
+        deferred.push(update);
+        if (onRelease) (afterRelease ??= new Set()).add(onRelease);
+      } else {
+        update();
+      }
     },
     dispose() {
       listeners.abort();

@@ -69,10 +69,16 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
     /** @type {ReturnType<typeof setTimeout> | undefined} */
     let pollingId;
 
-    /** @param {() => void} update */
-    const applyWhenScrollbarIdle = (update) => {
-      if (scrollbar) scrollbar.run(update);
+    /**
+     * @param {() => void} update
+     * @param {() => void} [onRelease]
+     */
+    const applyWhenScrollbarIdle = (update, onRelease) => {
+      if (scrollbar) scrollbar.run(update, onRelease);
       else update();
+    };
+    const publishReleasedNotifications = () => {
+      dispatch({ type: 'notificationGroups/publishReleased' });
     };
 
     /**
@@ -141,7 +147,7 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
             dispatch(updateNotifications(notificationJSON, messages, locale));
             // TODO: remove this once the groups feature replaces the previous one
             dispatch(processNewNotificationForGroups({ notification: notificationJSON, batch: batchAfterDrag }));
-          });
+          }, batchAfterDrag ? publishReleasedNotifications : undefined);
           break;
         }
         case 'notifications_merged': {
