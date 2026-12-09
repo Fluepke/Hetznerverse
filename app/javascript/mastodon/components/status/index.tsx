@@ -71,9 +71,6 @@ const selectStatusReblog = createAppSelector(
   },
 );
 
-// Offscreen placeholders keep the status but drop its rendered contents.
-const getHashtagBarForStatus = weakMapMemoize(computeHashtagBarForStatus);
-
 // These elements can be handled differently by document and fragment parsing.
 const contextSensitiveHtml =
   /<\/?(?:html|head|body|table|tbody|thead|tfoot|tr|td|th|caption|colgroup|col|template|select|optgroup|option|noscript)\b/i;
@@ -95,6 +92,18 @@ function getStatusHtmlFragment(html: string) {
   statusHtmlFragments.set(html, fragment);
   return fragment;
 }
+
+// Offscreen placeholders keep the status but drop its rendered contents.
+const getHashtagBarForStatus = weakMapMemoize(
+  (status: Parameters<typeof computeHashtagBarForStatus>[0]) => {
+    const html = status.translation?.contentHtml ?? status.contentHtml;
+    const fragment =
+      html === html.trim() && !contextSensitiveHtml.test(html)
+        ? getStatusHtmlFragment(html)
+        : undefined;
+    return computeHashtagBarForStatus(status, fragment);
+  },
+);
 
 export const Status = memo(function Status({
   id,
@@ -128,20 +137,27 @@ export const Status = memo(function Status({
       ? getHashtagBarForStatus(status)
       : undefined;
   const statusContent = hashtagBar?.statusContent ?? originalHtml;
-  const htmlFragment = useMemo(
+  const originalFragment = useMemo(
     () =>
       !hidden &&
       !status?.hidden &&
       originalHtml &&
-      statusContent === originalHtml &&
       !contextSensitiveHtml.test(originalHtml)
-        ? getStatusHtmlFragment(originalHtml)
+        ? statusContent === originalHtml
+          ? getStatusHtmlFragment(originalHtml)
+          : statusHtmlFragments.get(originalHtml)
         : undefined,
     [hidden, originalHtml, status?.hidden, statusContent],
   );
+  const htmlFragment =
+    statusContent === originalHtml
+      ? originalFragment
+      : statusContent
+        ? getStatusHtmlFragment(statusContent)
+        : undefined;
   const screenReaderText = useTextForScreenReader({
     status: hidden ? undefined : status,
-    htmlFragment,
+    htmlFragment: originalFragment,
     reblogAcct: parent?.account.acct,
     isQuote: isQuotedPost,
   });

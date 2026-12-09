@@ -1,6 +1,7 @@
 import { groupBy, minBy } from 'lodash';
 
 import type { StatusShape } from '@/mastodon/models/status';
+import { parseHtmlFragment } from '@/mastodon/utils/html';
 
 function normalizeHashtag(hashtag: string) {
   return (
@@ -76,6 +77,7 @@ export function computeHashtagBarForStatus(
     | 'translation'
     | 'contentHtml'
   >,
+  fragment?: DocumentFragment,
 ) {
   let statusContent = status.translation?.contentHtml ?? status.contentHtml;
 
@@ -90,21 +92,16 @@ export function computeHashtagBarForStatus(
   // return early if this status does not have any tags
   if (tagNames.length === 0) return defaultResult;
 
-  const template = document.createElement('template');
-  template.innerHTML = statusContent.trim();
-
-  const lastChild = template.content.lastChild;
+  const content = fragment ?? parseHtmlFragment(statusContent.trim());
+  const lastChild = content.lastChild;
 
   if (!lastChild || lastChild.nodeType === Node.TEXT_NODE) return defaultResult;
 
-  template.content.removeChild(lastChild);
-  const contentWithoutLastLine = template;
-
-  // First, try to parse
+  // The fragment can also be used by the renderer and the accessible label.
   const contentHashtags = Array.from(
-    contentWithoutLastLine.content.querySelectorAll<HTMLLinkElement>('a[href]'),
+    content.querySelectorAll<HTMLLinkElement>('a[href]'),
   ).reduce<string[]>((result, link) => {
-    if (isNodeLinkHashtag(link)) {
+    if (!lastChild.contains(link) && isNodeLinkHashtag(link)) {
       if (link.textContent) result.push(normalizeHashtag(link.textContent));
     }
     return result;
@@ -145,7 +142,9 @@ export function computeHashtagBarForStatus(
     );
   });
 
-  const isOnlyOneLine = contentWithoutLastLine.content.childElementCount === 0;
+  const isOnlyOneLine =
+    content.childElementCount ===
+    Number(lastChild.nodeType === Node.ELEMENT_NODE);
   const hasMedia = status.media_attachments.length > 0;
   const hasSpoiler = !!status.spoiler_text;
 
@@ -154,7 +153,11 @@ export function computeHashtagBarForStatus(
     // if the last line only contains hashtags, and we either:
     // - have other content in the status
     // - dont have other content, but a media and no CW. If it has a CW, then we do not remove the content to avoid having an empty content behind the CW button
-    statusContent = contentWithoutLastLine.innerHTML;
+    const template = document.createElement('template');
+    for (const node of content.childNodes) {
+      if (node !== lastChild) template.content.append(node.cloneNode(true));
+    }
+    statusContent = template.innerHTML;
     // and add the tags to the bar
     hashtagsInBar.push(...lastLineHashtags);
   }
