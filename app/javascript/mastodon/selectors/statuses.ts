@@ -93,7 +93,7 @@ export const selectExpandedStatus = (
   statusId?: string | null,
 ) => getExpandedStatus(state.statuses, state.accounts, statusId);
 
-const getStatusLoadingState = weakMapMemoize(
+export const getStatusLoadingState = weakMapMemoize(
   (
     status: ExpandedStatusShape | null,
     filterAction: ReturnType<typeof selectStatusFilters>['filterAction'],

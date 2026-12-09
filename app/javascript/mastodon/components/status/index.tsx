@@ -9,7 +9,10 @@ import type { Merge } from 'type-fest';
 import { tokenizeText } from '@/mastodon/features/emoji/render';
 import { showStatsInFeed } from '@/mastodon/initial_state';
 import { selectStatusFilters } from '@/mastodon/selectors/filters';
-import { selectStatusLoadingState } from '@/mastodon/selectors/statuses';
+import {
+  getStatusLoadingState,
+  selectExpandedStatus,
+} from '@/mastodon/selectors/statuses';
 import type { RootState } from '@/mastodon/store';
 import { useAppSelector } from '@/mastodon/store';
 import { parseHtmlFragment } from '@/mastodon/utils/html';
@@ -52,7 +55,7 @@ type StatusProps = Merge<
 >;
 
 const getStatusReblog = weakMapMemoize(
-  ({ status, state }: ReturnType<typeof selectStatusLoadingState>) => {
+  ({ status, state }: ReturnType<typeof getStatusLoadingState>) => {
     if (!status) {
       return { state };
     }
@@ -83,10 +86,18 @@ function selectStatusView(
   contextType?: StatusContextType,
   nextId?: string,
 ) {
+  const filters = selectStatusFilters(state, id, contextType);
   const post = getStatusReblog(
-    selectStatusLoadingState(state, id, contextType),
+    getStatusLoadingState(
+      selectExpandedStatus(state, id),
+      filters.filterAction,
+    ),
   );
-  const filterResult = selectStatusFilters(state, post.status?.id, contextType);
+  // Boosts can have different filter results from the post that they show.
+  const filterResult =
+    post.status?.id === id
+      ? filters
+      : selectStatusFilters(state, post.status?.id, contextType);
   const isNextReplyingToMe =
     !!nextId &&
     !!post.status &&
