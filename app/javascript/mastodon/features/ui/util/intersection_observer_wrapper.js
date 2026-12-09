@@ -5,13 +5,15 @@
 // instance by calling observe() multiple times."
 // https://developers.google.com/web/updates/2016/04/intersectionobserver
 
+import { observeResize, unobserveResize } from '../../../utils/observe_resize';
+
 const OFFSCREEN_GRACE_MS = 250;
+const borderBox = { box: 'border-box' };
 
 class IntersectionObserverWrapper {
 
   callbacks = new Map();
   observer = null;
-  resizeObserver = null;
   intersecting = null;
   hideBatches = new Set();
 
@@ -43,15 +45,6 @@ class IntersectionObserverWrapper {
     };
 
     this.observer = new IntersectionObserver(onIntersection, options);
-    this.resizeObserver = new ResizeObserver((entries) => {
-      entries.forEach((entry) => {
-        const height = entry.borderBoxSize?.[0]?.blockSize;
-        if (height > 0) {
-          const callbacks = this.callbacks.get(entry.target);
-          if (callbacks?.observeSize) callbacks.onResize(height);
-        }
-      });
-    });
 
     for (const [node, { observeSize }] of this.callbacks) {
       this.observeNode(node, observeSize);
@@ -78,17 +71,28 @@ class IntersectionObserverWrapper {
   }
 
   observeNode (node, observeSize) {
-    this.observer?.observe(node);
-    if (observeSize) this.resizeObserver?.observe(node, { box: 'border-box' });
+    if (!this.observer) return;
+    this.observer.observe(node);
+    if (observeSize) observeResize(node, this.handleResize, borderBox);
   }
+
+  handleResize = (entry) => {
+    const height = entry.borderBoxSize?.[0]?.blockSize;
+    if (height > 0) {
+      const callbacks = this.callbacks.get(entry.target);
+      if (callbacks?.observeSize) callbacks.onResize(height);
+    }
+  };
 
   setSizeObserved (node, observeSize) {
     const callbacks = this.callbacks.get(node);
     callbacks.observeSize = observeSize;
+    if (!this.observer) return;
+
     if (observeSize) {
-      this.resizeObserver?.observe(node, { box: 'border-box' });
+      observeResize(node, this.handleResize, borderBox);
     } else {
-      this.resizeObserver?.unobserve(node);
+      unobserveResize(node);
     }
   }
 
@@ -97,10 +101,10 @@ class IntersectionObserverWrapper {
   }
 
   unobserve (node) {
+    if (this.callbacks.get(node)?.observeSize) unobserveResize(node);
     this.callbacks.delete(node);
     this.intersecting?.delete(node);
     this.observer?.unobserve(node);
-    this.resizeObserver?.unobserve(node);
   }
 
   disconnect () {
@@ -113,11 +117,12 @@ class IntersectionObserverWrapper {
     this.intersecting = null;
 
     if (this.observer) {
+      for (const [node, { observeSize }] of this.callbacks) {
+        if (observeSize) unobserveResize(node);
+      }
       this.callbacks.clear();
       this.observer.disconnect();
-      this.resizeObserver.disconnect();
       this.observer = null;
-      this.resizeObserver = null;
     }
   }
 

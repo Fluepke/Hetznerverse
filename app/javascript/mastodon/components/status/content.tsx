@@ -14,6 +14,10 @@ import type {
   ExpandedStatusShape,
   StatusShape,
 } from '@/mastodon/models/status';
+import {
+  observeResize,
+  unobserveResize,
+} from '@/mastodon/utils/observe_resize';
 
 import { Button } from '../button';
 import { EmojiHTML } from '../emoji/html';
@@ -45,34 +49,19 @@ const getPlainPostBody = weakMapMemoize((fragment: DocumentFragment) => {
   return paragraphs.length ? paragraphs : undefined;
 });
 
-const overflowChecks = new WeakMap<
-  Element,
-  { checkHorizontal: boolean; setOverflowing: (overflowing: boolean) => void }
->();
-let overflowObserver: ResizeObserver | undefined;
-
 function observeOverflow(
   node: HTMLDivElement,
   checkHorizontal: boolean,
   setOverflowing: (overflowing: boolean) => void,
 ) {
-  overflowObserver ??= new ResizeObserver((entries) => {
-    for (const { target } of entries) {
-      const check = overflowChecks.get(target);
-      if (check) {
-        check.setOverflowing(
-          target.scrollHeight > target.clientHeight ||
-            (check.checkHorizontal &&
-              target.scrollWidth - target.clientWidth > 1),
-        );
-      }
-    }
+  observeResize(node, ({ target }) => {
+    setOverflowing(
+      target.scrollHeight > target.clientHeight ||
+        (checkHorizontal && target.scrollWidth - target.clientWidth > 1),
+    );
   });
-  overflowChecks.set(node, { checkHorizontal, setOverflowing });
-  overflowObserver.observe(node);
   return () => {
-    overflowObserver?.unobserve(node);
-    overflowChecks.delete(node);
+    unobserveResize(node);
   };
 }
 
