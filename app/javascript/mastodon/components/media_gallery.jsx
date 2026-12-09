@@ -116,7 +116,7 @@ class Item extends PureComponent {
   render () {
     const { attachment, lang, index, size, standalone, displayWidth, visible, lazyLoad, autoSizes } = this.props;
 
-    let badges = [], thumbnail;
+    let badge, thumbnail;
 
     let width  = 50;
     let height = 100;
@@ -130,21 +130,24 @@ class Item extends PureComponent {
     }
 
     const description = attachment.getIn(['translation', 'description']) || attachment.get('description');
+    const type = attachment.get('type');
+    let preview;
+    if (type === 'unknown' || !visible || !this.state.loaded) {
+      const hash = useBlurhash && attachment.get('blurhash');
+      preview = hash
+        ? <Blurhash hash={hash} className='media-gallery__preview' lazyLoad={lazyLoad} />
+        : <div className='media-gallery__preview' />;
+    }
 
-    if (attachment.get('type') === 'unknown') {
+    if (type === 'unknown') {
       return (
         <div className={classNames('media-gallery__item', { standalone, 'media-gallery__item--tall': height === 100, 'media-gallery__item--wide': width === 100 })} key={attachment.get('id')}>
           <a className='media-gallery__item-thumbnail' href={attachment.get('remote_url') || attachment.get('url')} style={{ cursor: 'pointer' }} title={description} lang={lang} target='_blank' rel='noopener'>
-            <Blurhash
-              hash={attachment.get('blurhash')}
-              className='media-gallery__preview'
-              dummy={!useBlurhash}
-              lazyLoad={lazyLoad}
-            />
+            {preview}
           </a>
         </div>
       );
-    } else if (attachment.get('type') === 'image') {
+    } else if (type === 'image') {
       const previewUrl   = attachment.get('preview_url');
       const previewWidth = attachment.getIn(['meta', 'small', 'width']);
 
@@ -186,14 +189,14 @@ class Item extends PureComponent {
           />
         </a>
       );
-    } else if (['gifv', 'video'].includes(attachment.get('type'))) {
+    } else if (type === 'gifv' || type === 'video') {
       const autoPlay = this.getAutoPlay();
       const duration = attachment.getIn(['meta', 'original', 'duration']);
 
-      if (attachment.get('type') === 'gifv') {
-        badges.push(<span key='gif' className='media-gallery__label'>GIF</span>);
+      if (type === 'gifv') {
+        badge = <span className='media-gallery__label'>GIF</span>;
       } else {
-        badges.push(<span key='video' className='media-gallery__label'>{formatTime(Math.floor(duration))}</span>);
+        badge = <span className='media-gallery__label'>{formatTime(Math.floor(duration))}</span>;
       }
 
       thumbnail = (
@@ -220,22 +223,15 @@ class Item extends PureComponent {
 
     return (
       <div className={classNames('media-gallery__item', { standalone, 'media-gallery__item--error': this.state.error, 'media-gallery__item--tall': height === 100, 'media-gallery__item--wide': width === 100 })} key={attachment.get('id')}>
-        <Blurhash
-          hash={attachment.get('blurhash')}
-          dummy={!useBlurhash || (lazyLoad && visible && this.state.loaded)}
-          lazyLoad={lazyLoad}
-          className={classNames('media-gallery__preview', {
-            'media-gallery__preview--hidden': visible && this.state.loaded,
-          })}
-        />
+        {preview}
 
         {visible && thumbnail}
 
         {visible && description && <AltTextBadge description={description} />}
 
-        {visible && badges && (
+        {visible && badge && (
           <div className='media-gallery__item__badges'>
-            {badges}
+            {badge}
           </div>
         )}
       </div>
