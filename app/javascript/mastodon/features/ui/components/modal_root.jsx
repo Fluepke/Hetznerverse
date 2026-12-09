@@ -4,7 +4,6 @@ import { PureComponent } from 'react';
 import { Helmet } from '@unhead/react/helmet';
 
 import Base from 'mastodon/components/modal_root';
-import { AltTextModal } from 'mastodon/features/alt_text_modal';
 import {
   MuteModal,
   BlockModal,
@@ -26,28 +25,10 @@ import { ActionsModal } from './actions_modal';
 import AudioModal from './audio_modal';
 import { BoostModal } from './boost_modal';
 import Bundle from './bundle';
-import {
-  ConfirmationModal,
-  ConfirmDeleteStatusModal,
-  ConfirmDeleteListModal,
-  ConfirmDeleteCollectionModal,
-  ConfirmReplyModal,
-  ConfirmEditStatusModal,
-  ConfirmUnblockModal,
-  ConfirmUnfollowModal,
-  ConfirmWithdrawRequestModal,
-  ConfirmClearNotificationsModal,
-  ConfirmLogOutModal,
-  ConfirmFollowToListModal,
-  ConfirmMissingAltTextModal,
-  ConfirmRevokeQuoteModal,
-  QuietPostQuoteInfoModal,
-} from './confirmation_modals';
 import { ImageModal } from './image_modal';
 import { MediaModal } from './media_modal';
 import { ModalPlaceholder } from './modal_placeholder';
 import VideoModal from './video_modal';
-import { PrivateQuoteNotify } from './confirmation_modals/private_quote_notify';
 
 export const MODAL_COMPONENTS = {
   'MEDIA': () => Promise.resolve({ default: MediaModal }),
@@ -55,22 +36,22 @@ export const MODAL_COMPONENTS = {
   'AUDIO': () => Promise.resolve({ default: AudioModal }),
   'IMAGE': () => Promise.resolve({ default: ImageModal }),
   'BOOST': () => Promise.resolve({ default: BoostModal }),
-  'CONFIRM': () => Promise.resolve({ default: ConfirmationModal }),
-  'CONFIRM_DELETE_STATUS': () => Promise.resolve({ default: ConfirmDeleteStatusModal }),
-  'CONFIRM_DELETE_LIST': () => Promise.resolve({ default: ConfirmDeleteListModal }),
-  'CONFIRM_DELETE_COLLECTION': () => Promise.resolve({ default: ConfirmDeleteCollectionModal }),
-  'CONFIRM_REPLY': () => Promise.resolve({ default: ConfirmReplyModal }),
-  'CONFIRM_EDIT_STATUS': () => Promise.resolve({ default: ConfirmEditStatusModal }),
-  'CONFIRM_UNBLOCK': () => Promise.resolve({ default: ConfirmUnblockModal }),
-  'CONFIRM_UNFOLLOW': () => Promise.resolve({ default: ConfirmUnfollowModal }),
-  'CONFIRM_WITHDRAW_REQUEST': () => Promise.resolve({ default: ConfirmWithdrawRequestModal }),
-  'CONFIRM_CLEAR_NOTIFICATIONS': () => Promise.resolve({ default: ConfirmClearNotificationsModal }),
-  'CONFIRM_LOG_OUT': () => Promise.resolve({ default: ConfirmLogOutModal }),
-  'CONFIRM_FOLLOW_TO_LIST': () => Promise.resolve({ default: ConfirmFollowToListModal }),
-  'CONFIRM_MISSING_ALT_TEXT': () => Promise.resolve({ default: ConfirmMissingAltTextModal }),
-  'CONFIRM_PRIVATE_QUOTE_NOTIFY': () => Promise.resolve({ default: PrivateQuoteNotify }),
-  'CONFIRM_REVOKE_QUOTE': () => Promise.resolve({ default: ConfirmRevokeQuoteModal }),
-  'CONFIRM_QUIET_QUOTE': () => Promise.resolve({ default: QuietPostQuoteInfoModal }),
+  'CONFIRM': deferredModal('ConfirmationModal'),
+  'CONFIRM_DELETE_STATUS': deferredModal('ConfirmDeleteStatusModal'),
+  'CONFIRM_DELETE_LIST': deferredModal('ConfirmDeleteListModal'),
+  'CONFIRM_DELETE_COLLECTION': deferredModal('ConfirmDeleteCollectionModal'),
+  'CONFIRM_REPLY': deferredModal('ConfirmReplyModal'),
+  'CONFIRM_EDIT_STATUS': deferredModal('ConfirmEditStatusModal'),
+  'CONFIRM_UNBLOCK': deferredModal('ConfirmUnblockModal'),
+  'CONFIRM_UNFOLLOW': deferredModal('ConfirmUnfollowModal'),
+  'CONFIRM_WITHDRAW_REQUEST': deferredModal('ConfirmWithdrawRequestModal'),
+  'CONFIRM_CLEAR_NOTIFICATIONS': deferredModal('ConfirmClearNotificationsModal'),
+  'CONFIRM_LOG_OUT': deferredModal('ConfirmLogOutModal'),
+  'CONFIRM_FOLLOW_TO_LIST': deferredModal('ConfirmFollowToListModal'),
+  'CONFIRM_MISSING_ALT_TEXT': deferredModal('ConfirmMissingAltTextModal'),
+  'CONFIRM_PRIVATE_QUOTE_NOTIFY': deferredModal('PrivateQuoteNotify'),
+  'CONFIRM_REVOKE_QUOTE': deferredModal('ConfirmRevokeQuoteModal'),
+  'CONFIRM_QUIET_QUOTE': deferredModal('QuietPostQuoteInfoModal'),
   'MUTE': MuteModal,
   'BLOCK': BlockModal,
   'DOMAIN_BLOCK': DomainBlockModal,
@@ -81,7 +62,7 @@ export const MODAL_COMPONENTS = {
   'REVOKE_COLLECTION_INCLUSION': () => import('@/mastodon/features/collections/detail/revoke_collection_inclusion_modal').then(module => ({ default: module.RevokeCollectionInclusionModal })),
   'ACTIONS': () => Promise.resolve({ default: ActionsModal }),
   'EMBED': EmbedModal,
-  'FOCAL_POINT': () => Promise.resolve({ default: AltTextModal }),
+  'FOCAL_POINT': deferredModal('AltTextModal'),
   'LIST_ADDER': ListAdder,
   'COMPARE_HISTORY': CompareHistoryModal,
   'FILTER': FilterModal,
@@ -112,6 +93,11 @@ export const MODAL_COMPONENTS = {
   'NOTIFICATION_REQUESTS_SETTINGS': () => import('@/mastodon/features/notifications/components/notification_requests_settings').then(module => ({default: module.NotificationRequestsSettingsModal})),
   'HASHTAG_SETTINGS': () => import('@/mastodon/features/hashtag_timeline/components/column_settings_modal'),
 };
+
+/** @param {keyof import('./deferred_modals')} type */
+function deferredModal(type) {
+  return () => import('./deferred_modals').then(module => ({ default: module[type] }));
+}
 
 /** @param {keyof import('@/mastodon/features/account_edit/modals')} type */
 function accountEditModal(type) {
