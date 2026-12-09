@@ -227,8 +227,8 @@ export async function loadCustomEmojiByShortcode(shortcode: string) {
   return db.get('custom', shortcode);
 }
 
-export async function countCustomEmojiShortcodes(shortcodes: string[]) {
-  if (!shortcodes.length) return 0;
+export async function findStoredCustomEmojiShortcodes(shortcodes: string[]) {
+  if (!shortcodes.length) return new Set<string>();
 
   const db = await loadDB();
   const transaction = db.transaction('custom');
@@ -240,7 +240,7 @@ export async function countCustomEmojiShortcodes(shortcodes: string[]) {
     ),
     transaction.done,
   ]);
-  return keys.filter((key) => key !== undefined).length;
+  return new Set(keys.filter((key) => key !== undefined));
 }
 
 export async function searchCustomEmojisByShortcodes(shortcodes: string[]) {

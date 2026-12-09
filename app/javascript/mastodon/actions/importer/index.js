@@ -3,7 +3,7 @@ import { SHOULD_AUTOBATCH } from '@reduxjs/toolkit';
 import { createPollFromServerJSON } from 'mastodon/models/poll';
 
 import { importAccounts } from './accounts';
-import { importCustomEmoji } from './emoji';
+import { importCustomEmojiGroups } from './emoji';
 import { normalizeStatus } from './normalizer';
 import { importStatusEntities } from './status_entities';
 import { fetchAccountsForCollectionPreview } from '@/mastodon/reducers/slices/collections';
@@ -24,7 +24,7 @@ export function importFetchedAccount(account) {
   return importFetchedAccounts([account]);
 }
 
-function prepareAccounts(accounts) {
+function prepareAccounts(accounts, emojiGroups) {
   const normalAccounts = new Map();
 
   function processAccount(account) {
@@ -35,7 +35,7 @@ function prepareAccounts(accounts) {
     }
 
     if (account.emojis?.length && account.username === account.acct) {
-      importCustomEmoji(account.emojis);
+      emojiGroups.push(account.emojis);
     }
   }
 
@@ -47,7 +47,9 @@ function prepareAccounts(accounts) {
 }
 
 export function importFetchedAccounts(accounts, options = {}) {
-  const action = importAccounts({ accounts: prepareAccounts(accounts) });
+  const emojiGroups = [];
+  const action = importAccounts({ accounts: prepareAccounts(accounts, emojiGroups) });
+  void importCustomEmojiGroups(emojiGroups);
   return options.batch ? { ...action, meta: { [SHOULD_AUTOBATCH]: true } } : action;
 }
 
@@ -63,6 +65,7 @@ export function importFetchedStatuses(statuses, options = {}) {
     const polls = new Map();
     const filters = new Map();
     const collections = new Map();
+    const emojiGroups = [];
 
     function processStatus(status) {
       if (!normalStatuses.has(status.id)) {
@@ -96,7 +99,7 @@ export function importFetchedStatuses(statuses, options = {}) {
       }
 
       if (status.emojis?.length && status.account.username === status.account.acct) {
-        importCustomEmoji(status.emojis);
+        emojiGroups.push(status.emojis);
       }
     }
 
@@ -104,7 +107,7 @@ export function importFetchedStatuses(statuses, options = {}) {
 
     if (normalStatuses.size > 0) {
       const action = importStatusEntities({
-        accounts: prepareAccounts(accounts.values()),
+        accounts: prepareAccounts(accounts.values(), emojiGroups),
         filters: [...filters.values()],
         polls: [...polls.values()],
         statuses: [...normalStatuses.values()],
@@ -112,6 +115,7 @@ export function importFetchedStatuses(statuses, options = {}) {
       });
       dispatch(options.batch ? { ...action, meta: { [SHOULD_AUTOBATCH]: true } } : action);
     }
+    void importCustomEmojiGroups(emojiGroups);
     fetchAccountsForCollectionPreview([...collections.values()], dispatch);
   };
 }

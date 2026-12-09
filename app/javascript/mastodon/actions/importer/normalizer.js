@@ -3,7 +3,7 @@ import escapeTextContentForBrowser from 'escape-html';
 import { expandSpoilers } from '../../initial_state';
 import { statusSearchHtml } from '../../utils/status_search_text';
 
-import { importCustomEmoji } from './emoji';
+import { importCustomEmojiGroups } from './emoji';
 
 export function normalizeFilterResult(result) {
   const normalResult = { ...result };
@@ -146,7 +146,7 @@ export function normalizeAnnouncement(announcement) {
   normalAnnouncement.contentHtml = normalAnnouncement.content;
 
   if (normalAnnouncement.emojis?.length) {
-    importCustomEmoji(normalAnnouncement.emojis);
+    void importCustomEmojiGroups([normalAnnouncement.emojis]);
   }
 
   return normalAnnouncement;
