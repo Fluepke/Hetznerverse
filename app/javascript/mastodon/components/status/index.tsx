@@ -2,6 +2,8 @@ import { memo, useCallback, useId, useMemo, useState } from 'react';
 
 import classNames from 'classnames';
 
+import { weakMapMemoize } from '@reduxjs/toolkit';
+
 import type { Merge } from 'type-fest';
 
 import { showStatsInFeed } from '@/mastodon/initial_state';
@@ -69,6 +71,9 @@ const selectStatusReblog = createAppSelector(
   },
 );
 
+// Offscreen placeholders keep the status but drop its rendered contents.
+const getHashtagBarForStatus = weakMapMemoize(computeHashtagBarForStatus);
+
 // These elements can be handled differently by document and fragment parsing.
 const contextSensitiveHtml =
   /<\/?(?:html|head|body|table|tbody|thead|tfoot|tr|td|th|caption|colgroup|col|template|select|optgroup|option|noscript)\b/i;
@@ -117,12 +122,12 @@ export const Status = memo(function Status({
   const statusId = status?.id;
 
   // Display
-  const { statusContent, hashtagsInBar = [] } = useMemo(
-    (): Partial<ReturnType<typeof computeHashtagBarForStatus>> =>
-      status && !hidden ? computeHashtagBarForStatus(status) : {},
-    [hidden, status],
-  );
   const originalHtml = status?.translation?.contentHtml ?? status?.contentHtml;
+  const hashtagBar =
+    status && !hidden && status.tags.length
+      ? getHashtagBarForStatus(status)
+      : undefined;
+  const statusContent = hashtagBar?.statusContent ?? originalHtml;
   const htmlFragment = useMemo(
     () =>
       !hidden &&
@@ -291,10 +296,12 @@ export const Status = memo(function Status({
               {children}
             </StatusContent>
 
-            <StatusHashtagBar
-              hashtags={hashtagsInBar}
-              accountId={status.account.id}
-            />
+            {!!hashtagBar?.hashtagsInBar.length && (
+              <StatusHashtagBar
+                hashtags={hashtagBar.hashtagsInBar}
+                accountId={status.account.id}
+              />
+            )}
           </div>
 
           {(variant === 'page' || (showActions && !isQuotedPost)) && (
