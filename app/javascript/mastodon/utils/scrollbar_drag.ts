@@ -29,11 +29,8 @@ function isHomeScrollbarPress({ target, clientX, clientY }: PointerEvent) {
     return false;
 
   const rect = target.getBoundingClientRect();
-  const contentLeft = rect.left + target.clientLeft;
-  const contentRight = contentLeft + target.clientWidth;
   const contentTop = rect.top + target.clientTop;
   if (
-    (clientX >= contentLeft && clientX < contentRight) ||
     clientY < contentTop ||
     clientY >= contentTop + target.clientHeight ||
     target.scrollHeight <= target.clientHeight
@@ -44,6 +41,15 @@ function isHomeScrollbarPress({ target, clientX, clientY }: PointerEvent) {
   const style = getComputedStyle(target);
   const innerLeft = rect.left + Number.parseFloat(style.borderLeftWidth);
   const innerRight = rect.right - Number.parseFloat(style.borderRightWidth);
+  if (innerRight - innerLeft - target.clientWidth < 1) return false;
+
+  let contentLeft = rect.left + target.clientLeft;
+  if (style.direction === 'rtl' && contentLeft - innerLeft < 1) {
+    // WebKit can paint a left scrollbar without counting it in clientLeft.
+    const feed = target.querySelector(':scope > [role="feed"]');
+    if (feed) contentLeft = feed.getBoundingClientRect().left;
+  }
+  const contentRight = contentLeft + target.clientWidth;
   return (
     (contentLeft - innerLeft >= 1 &&
       clientX >= innerLeft &&
