@@ -27,9 +27,11 @@
     }
   }
 
-  &.collapsed {
+  &.collapsible {
     max-height: var(--max-height); // Set via JS.
-    overflow-y: clip;
+  }
+
+  &.collapsed {
     mask-image: linear-gradient(
       to bottom,
       black calc(100% - var(--mask-height)),

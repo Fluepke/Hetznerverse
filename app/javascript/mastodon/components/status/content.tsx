@@ -20,6 +20,37 @@ import { useHandlersForStatus } from './hooks';
 
 const MAX_LINES = 35;
 
+const overflowChecks = new WeakMap<
+  Element,
+  { checkHorizontal: boolean; setOverflowing: (overflowing: boolean) => void }
+>();
+let overflowObserver: ResizeObserver | undefined;
+
+function observeOverflow(
+  node: HTMLDivElement,
+  checkHorizontal: boolean,
+  setOverflowing: (overflowing: boolean) => void,
+) {
+  overflowObserver ??= new ResizeObserver((entries) => {
+    for (const { target } of entries) {
+      const check = overflowChecks.get(target);
+      if (check) {
+        check.setOverflowing(
+          target.scrollHeight > target.clientHeight ||
+            (check.checkHorizontal &&
+              target.scrollWidth - target.clientWidth > 1),
+        );
+      }
+    }
+  });
+  overflowChecks.set(node, { checkHorizontal, setOverflowing });
+  overflowObserver.observe(node);
+  return () => {
+    overflowObserver?.unobserve(node);
+    overflowChecks.delete(node);
+  };
+}
+
 export const StatusContent: React.FC<
   {
     status: Omit<StatusShape | ExpandedStatusShape, 'reblog'>;
@@ -44,24 +75,22 @@ export const StatusContent: React.FC<
     statusContent ?? status.translation?.contentHtml ?? status.contentHtml;
   const language = status.translation?.language ?? status.language;
 
-  // Determines if a long post should show the read more button.
-  const [collapsed, setCollapsed] = useState(false);
+  const canCollapse = !!onReadMore && !!collapsible;
+  const checkHorizontal = VERTICAL_LANG_CODES.includes(language);
+  const [overflowing, setOverflowing] = useState(false);
   const onRef = useCallback(
     (node: HTMLDivElement | null) => {
-      if (!node || collapsed) {
-        return;
-      }
-
-      setCollapsed(
-        isElementOverflowing(node, VERTICAL_LANG_CODES.includes(language)),
-      );
+      if (!node || !canCollapse) return undefined;
+      return observeOverflow(node, checkHorizontal, setOverflowing);
     },
-    [collapsed, language],
+    // Text edits can change the overflow while the capped box stays the same size.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [canCollapse, checkHorizontal, text, htmlFragment],
   );
 
   const htmlHandlers = useHandlersForStatus(status);
 
-  const isCollapsed = !!onReadMore && collapsible && collapsed;
+  const isCollapsed = canCollapse && overflowing;
 
   const style = {
     '--max-height': `${MAX_LINES}lh`,
@@ -75,6 +104,7 @@ export const StatusContent: React.FC<
         className={classNames(
           className,
           classes.root,
+          canCollapse && classes.collapsible,
           isCollapsed && classes.collapsed,
         )}
         ref={onRef}
@@ -110,14 +140,3 @@ export const StatusContent: React.FC<
     </>
   );
 };
-
-function isElementOverflowing(node: Element, checkHorizontal = true) {
-  const { lineHeight } = getComputedStyle(node);
-  const lineHeightPx = parseFloat(lineHeight);
-  const maxHeight = lineHeightPx * MAX_LINES;
-
-  return (
-    node.clientHeight > maxHeight ||
-    (checkHorizontal && Math.abs(node.scrollWidth - node.clientWidth) > 1)
-  );
-}
