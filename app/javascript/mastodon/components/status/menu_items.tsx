@@ -1,3 +1,4 @@
+import { useAccountStatus } from '@/mastodon/hooks/useStatus';
 import type { AccountStatusShape } from '@/mastodon/models/status';
 
 import { LegacyDropdownMenuItems } from '../menu';
@@ -7,17 +8,18 @@ import type { StatusContextType } from './types';
 
 interface StatusMenuItemsProps {
   status: Omit<AccountStatusShape, 'reblog'>;
-  reblogStatus?: AccountStatusShape | null;
+  reblogId?: string;
   contextType?: StatusContextType;
   withDismiss?: boolean;
 }
 
 export const StatusMenuItems: React.FC<StatusMenuItemsProps> = ({
   status,
-  reblogStatus = null,
+  reblogId,
   contextType,
   withDismiss,
 }) => {
+  const reblogStatus = useAccountStatus(reblogId);
   const items = useStatusMenuActions({
     status,
     reblogStatus,

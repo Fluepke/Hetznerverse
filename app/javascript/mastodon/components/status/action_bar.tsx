@@ -12,7 +12,7 @@ import { useCurrentAccountId } from '@/mastodon/hooks/useAccountId';
 import { useDismissible } from '@/mastodon/hooks/useDismissible';
 import { useAccountStatus } from '@/mastodon/hooks/useStatus';
 import { quickBoosting } from '@/mastodon/initial_state';
-import type { AccountStatusShape, StatusShape } from '@/mastodon/models/status';
+import type { AccountStatusShape } from '@/mastodon/models/status';
 import {
   useAppDispatch,
   useAppSelector,
@@ -72,7 +72,6 @@ const StatusActionControls: React.FC<StatusActionBarProps> = ({
   withCounters,
 }) => {
   const status = useAccountStatus(statusId);
-  const reblogStatus = useAccountStatus(reblogId);
   const { contextType } = useStatusContext();
   const statusUrl = status?.url ?? status?.uri;
 
@@ -184,7 +183,7 @@ const StatusActionControls: React.FC<StatusActionBarProps> = ({
 
       <StatusActionMenu
         status={status}
-        reblogStatus={reblogStatus}
+        reblogId={reblogId}
         withDismiss={withDismiss}
       />
     </div>
@@ -293,13 +292,17 @@ export const StatusReblogButton: React.FC<
 
 const StatusActionMenu: React.FC<{
   status: AccountStatusShape;
-  reblogStatus: AccountStatusShape | null;
+  reblogId: string | undefined;
   withDismiss?: boolean;
-}> = ({ status, reblogStatus, withDismiss }) => {
+}> = ({ status, reblogId, withDismiss }) => {
   const { contextType } = useStatusContext();
   const dispatch = useAppDispatch();
 
-  const { showHint, dismiss } = useQuoteHint({ status });
+  const { wasDismissed, dismiss } = useDismissible(QUOTE_HINT_BANNER_ID);
+  const quotedStatusId =
+    contextType === 'notifications' && !wasDismissed
+      ? status.quote?.quoted_status
+      : undefined;
   const [buttonEle, setButtonEle] = useState<HTMLButtonElement | null>(null);
 
   const onOpen = useCallback(() => {
@@ -320,7 +323,7 @@ const StatusActionMenu: React.FC<{
         size='sm'
         variant='ghost'
         icon={DotsThreeIcon}
-        ref={setButtonEle}
+        ref={quotedStatusId ? setButtonEle : undefined}
       >
         <FormattedMessage id='status.more' defaultMessage='More' />
       </MenuTrigger>
@@ -328,14 +331,18 @@ const StatusActionMenu: React.FC<{
       <MenuList placement='top-end'>
         <StatusMenuItems
           status={status}
-          reblogStatus={reblogStatus}
+          reblogId={reblogId}
           contextType={contextType}
           withDismiss={withDismiss}
         />
       </MenuList>
 
-      {showHint && (
-        <QuoteHintTooltip anchorElement={buttonEle} dismiss={dismiss} />
+      {quotedStatusId && buttonEle && (
+        <QuoteRemovalHint
+          quotedStatusId={quotedStatusId}
+          anchorElement={buttonEle}
+          dismiss={dismiss}
+        />
       )}
     </Menu>
   );
@@ -350,25 +357,22 @@ const QUOTE_HINT_BANNER_ID = 'notifications/remove_quote_hint';
  */
 let firstHintId: string | null = null;
 
-function useQuoteHint({ status }: { status?: Pick<StatusShape, 'quote'> }) {
-  const { contextType } = useStatusContext();
+const QuoteRemovalHint: React.FC<{
+  quotedStatusId: string;
+  anchorElement: HTMLElement;
+  dismiss: () => void;
+}> = ({ quotedStatusId, anchorElement, dismiss }) => {
   const quotedAccountId = useAppSelector(
-    (state) =>
-      state.statuses.getIn([status?.quote?.quoted_status, 'account']) ?? null,
+    (state) => state.statuses.getIn([quotedStatusId, 'account']) ?? null,
   );
   const currentAccountId = useCurrentAccountId();
-  const isQuotingMe = quotedAccountId === currentAccountId;
-  const shouldShowQuoteRemovalHint =
-    isQuotingMe && contextType === 'notifications';
-
-  const { wasDismissed, dismiss } = useDismissible(QUOTE_HINT_BANNER_ID);
-
-  const shouldShowHint = !wasDismissed && shouldShowQuoteRemovalHint;
+  const isQuotingMe =
+    !!currentAccountId && quotedAccountId === currentAccountId;
 
   const uniqueId = useId();
   const [isOnlyHint, setIsOnlyHint] = useState(false);
   useEffect(() => {
-    if (!shouldShowHint) {
+    if (!isQuotingMe) {
       return () => null;
     }
 
@@ -384,13 +388,12 @@ function useQuoteHint({ status }: { status?: Pick<StatusShape, 'quote'> }) {
         setIsOnlyHint(false);
       }
     };
-  }, [shouldShowHint, uniqueId]);
+  }, [isQuotingMe, uniqueId]);
 
-  return {
-    showHint: isOnlyHint && shouldShowHint,
-    dismiss,
-  };
-}
+  return isOnlyHint && isQuotingMe ? (
+    <QuoteHintTooltip anchorElement={anchorElement} dismiss={dismiss} />
+  ) : null;
+};
 
 const QuoteHintTooltip: React.FC<{
   anchorElement: HTMLElement | null;
