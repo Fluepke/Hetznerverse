@@ -243,7 +243,7 @@ class ScrollableList extends PureComponent {
         this.props.children !== prevProps.children ||
         this.props.hasMore !== prevProps.hasMore ||
         Boolean(this.props.onLoadMore) !== Boolean(prevProps.onLoadMore)) {
-      this.updateArticlePositions();
+      this.updateArticlePositions(prevProps.children);
     }
 
     // Measure the change above the posts. Loading pending items can also
@@ -355,9 +355,14 @@ class ScrollableList extends PureComponent {
     this.listNode = node;
   };
 
-  updateArticlePositions () {
-    this.positionedList = this.listNode;
-    if (!this.listNode) return;
+  updateArticlePositions (previousChildren) {
+    const list = this.listNode;
+    const sameList = list === this.positionedList;
+    this.positionedList = list;
+    if (!list) {
+      this.lastPositionedArticle = null;
+      return;
+    }
 
     const { children, hasMore, keyedChildren, onLoadMore } = this.props;
     // A paginated feed does not know its total until the last page arrives.
@@ -368,12 +373,23 @@ class ScrollableList extends PureComponent {
     const sizeChanged = size !== this.articleSetSize;
     this.articleSetSize = size;
 
-    // Keep the ARIA metadata in DOM order without rendering each article again.
-    let position = 0;
-    for (const article of this.listNode.children) {
+    // StatusList reuses its keyed elements. A page appended to the same
+    // prefix leaves those articles' order and ARIA attributes intact.
+    const previousTail = this.lastPositionedArticle;
+    const appendOnly = sameList && !sizeChanged && keyedChildren &&
+      previousTail?.parentElement === list &&
+      Array.isArray(previousChildren) && previousChildren.length === this.positionedArticleCount &&
+      children?.length > previousChildren.length &&
+      previousChildren.every((child, index) => child === children[index]);
+
+    let position = appendOnly ? this.positionedArticleCount : 0;
+    let tail = appendOnly ? previousTail : null;
+    const first = appendOnly ? tail.nextElementSibling : list.firstElementChild;
+    for (let article = first; article; article = article.nextElementSibling) {
       if (!this.intersectionObserverWrapper.isObserved(article)) continue;
 
       position++;
+      tail = article;
       const previous = this.articlePositions.get(article);
       if (previous !== position) {
         this.articlePositions.set(article, position);
@@ -381,6 +397,8 @@ class ScrollableList extends PureComponent {
       }
       if (sizeChanged || previous === undefined) article.setAttribute('aria-setsize', size);
     }
+    this.lastPositionedArticle = tail;
+    this.positionedArticleCount = position;
   }
 
   handleLoadMore = e => {
