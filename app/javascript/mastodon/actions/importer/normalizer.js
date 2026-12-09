@@ -145,7 +145,7 @@ export function normalizeAnnouncement(announcement) {
 
   normalAnnouncement.contentHtml = normalAnnouncement.content;
 
-  if (normalAnnouncement.emojis) {
+  if (normalAnnouncement.emojis?.length) {
     importCustomEmoji(normalAnnouncement.emojis);
   }
 

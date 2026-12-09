@@ -173,6 +173,22 @@ export async function loadCustomEmojiByShortcode(shortcode: string) {
   return db.get('custom', shortcode);
 }
 
+export async function countCustomEmojiShortcodes(shortcodes: string[]) {
+  if (!shortcodes.length) return 0;
+
+  const db = await loadDB();
+  const transaction = db.transaction('custom');
+  const [keys] = await Promise.all([
+    Promise.all(
+      Array.from(new Set(shortcodes), (shortcode) =>
+        transaction.store.getKey(shortcode),
+      ),
+    ),
+    transaction.done,
+  ]);
+  return keys.filter((key) => key !== undefined).length;
+}
+
 export async function searchCustomEmojisByShortcodes(shortcodes: string[]) {
   if (shortcodes.length === 0) {
     return [];
