@@ -9,11 +9,7 @@ import type { InitialStateLanguage } from '@/mastodon/initial_state';
 import { languages } from '@/mastodon/initial_state';
 import { createAppSelector, useAppSelector } from '@/mastodon/store';
 
-import {
-  removeHashtags,
-  replaceMentions,
-  replaceUrls,
-} from '../util/url_regex';
+import { useLanguageGuess } from './language_guess';
 
 export function useLanguages() {
   return languages;
@@ -21,69 +17,6 @@ export function useLanguages() {
 
 export function languageName(code: string) {
   return languages?.find(([lang]) => lang === code)?.[1];
-}
-
-// Only extract useful text below the threshold.
-const GUESS_TEXT_LENGTH = 40;
-const selectTextForGuessing = createAppSelector(
-  [(state) => state.compose.get('text') as string],
-  (rawText) => {
-    let text = replaceMentions(rawText);
-    text = replaceUrls(text);
-    text = removeHashtags(text);
-    text = text.trim();
-
-    if (text.length <= GUESS_TEXT_LENGTH) {
-      return null;
-    }
-    return text;
-  },
-);
-
-export function useLanguageGuess() {
-  const text = useAppSelector(selectTextForGuessing);
-  const [guess, setGuess] = useState('');
-
-  const debouncedGuess = useDebouncedCallback(
-    async (input: string) => {
-      const { guessLanguage } = await import('../util/language_detection');
-
-      return guessLanguage(input);
-    },
-    500,
-    { maxWait: 1500, leading: true, trailing: true },
-  );
-
-  useEffect(() => {
-    debouncedGuess.cancel();
-    if (!text) {
-      return;
-    }
-    const promise = debouncedGuess(text);
-
-    if (!promise) {
-      return;
-    }
-
-    promise
-      .then((guess) => {
-        if (guess) {
-          setGuess(guess);
-        } else {
-          setGuess('');
-        }
-      })
-      .catch(() => {
-        setGuess('');
-      });
-  }, [debouncedGuess, text]);
-
-  // Remove guess when the text is lower than the threshold.
-  if (!text && guess) {
-    setGuess('');
-  }
-
-  return guess;
 }
 
 const selectFrequentlyUsedLanguages = createAppSelector(

@@ -19,7 +19,8 @@ import {
 
 import classes from '../styles.module.scss';
 
-import { languageName, useLanguageGuess } from './hooks';
+import { languageName } from './hooks';
+import { useLanguageGuess } from './language_guess';
 import { selectComposeAttachments } from './selectors';
 
 const selectComposeAttachmentsWithoutAlt = createAppSelector(

@@ -772,12 +772,11 @@ export function changeComposeSpoilerText(text) {
   };
 }
 
-export function insertEmojiCompose(position, emoji, needsSpace) {
+export function insertEmojiCompose(position, emoji) {
   return {
     type: COMPOSE_EMOJI_INSERT,
     position,
     emoji,
-    needsSpace,
   };
 }
 

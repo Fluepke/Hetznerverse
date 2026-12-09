@@ -17,6 +17,7 @@ import { ComposeFooter } from './components/footer';
 import { ComposeFormHeader } from './components/header';
 import { ComposeHints } from './components/hints';
 import { LanguageButton } from './components/language';
+import { LanguageGuessProvider } from './components/language_guess';
 import { ComposeReply } from './components/reply';
 import { selectComposePrivacy } from './components/selectors';
 import { ComposeSensitiveField } from './components/sensitive';
@@ -54,59 +55,58 @@ export const ComposeForm: React.FC<
   const hintsId = useId();
 
   return (
-    <form
-      {...props}
-      role='dialog'
-      onSubmit={onSubmit}
-      aria-labelledby={titleId}
-      className={classNames(
-        className,
-        classes.root,
-        headless && classes.headless,
-        visibility === 'direct' && classes.background,
-      )}
-    >
-      {!headless && <ComposeFormHeader id={titleId} noMinimize={noMinimize} />}
-
-      <div className={classes.toolbar}>
-        <ComposeVisibility className={classes.flexGrowWrap} />
-
-        <LanguageButton />
-
-        <ComposeSettingsMenu />
-      </div>
-
-      <ComposeTextarea
-        autoFocus={autoFocus}
-        aria-describedby={hintsId}
-        beforeTextArea={
-          <>
-            <ComposeReply />
-
-            <ComposeSensitiveField />
-          </>
-        }
+    <LanguageGuessProvider>
+      <form
+        {...props}
+        role='dialog'
+        onSubmit={onSubmit}
+        aria-labelledby={titleId}
+        className={classNames(
+          className,
+          classes.root,
+          headless && classes.headless,
+          visibility === 'direct' && classes.background,
+        )}
       >
-        <ComposeAttachments className={classes.attachments} />
-      </ComposeTextarea>
+        {!headless && (
+          <ComposeFormHeader id={titleId} noMinimize={noMinimize} />
+        )}
 
-      <ComposeHints id={hintsId} />
+        <div className={classes.toolbar}>
+          <ComposeVisibility className={classes.flexGrowWrap} />
 
-      <ComposeFooter onEmojiPick={onEmojiPick} />
-    </form>
+          <LanguageButton />
+
+          <ComposeSettingsMenu />
+        </div>
+
+        <ComposeTextarea
+          autoFocus={autoFocus}
+          aria-describedby={hintsId}
+          beforeTextArea={
+            <>
+              <ComposeReply />
+
+              <ComposeSensitiveField />
+            </>
+          }
+        >
+          <ComposeAttachments className={classes.attachments} />
+        </ComposeTextarea>
+
+        <ComposeHints id={hintsId} />
+
+        <ComposeFooter onEmojiPick={onEmojiPick} />
+      </form>
+    </LanguageGuessProvider>
   );
 };
-
-const allowedAroundShortCode =
-  '><\u0085\u0020\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u202f\u205f\u3000\u2028\u2029\u0009\u000a\u000b\u000c\u000d';
 
 function useComposeHandlers({
   redirectOnSuccess,
 }: {
   redirectOnSuccess?: boolean;
 }) {
-  const text = useAppSelector((state) => state.compose.get('text') as string);
-
   const dispatch = useAppDispatch();
 
   const isModalOpen = useAppSelector((state) => state.modal.stack.size > 0);
@@ -131,15 +131,9 @@ function useComposeHandlers({
   const onEmojiPick: OnEmojiPick = useCallback(
     (emoji) => {
       const position = getComposerTextarea()?.selectionStart ?? 0;
-      const beforePosition = text[position - 1];
-      const needsSpace =
-        'custom' in emoji &&
-        !!emoji.custom &&
-        !!beforePosition &&
-        !allowedAroundShortCode.includes(beforePosition);
-      dispatch(insertEmojiCompose(position, emoji, needsSpace));
+      dispatch(insertEmojiCompose(position, emoji));
     },
-    [dispatch, text],
+    [dispatch],
   );
 
   // Submit status

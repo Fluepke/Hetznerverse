@@ -228,8 +228,13 @@ const sortHashtagsByUse = (state, tags) => {
   return sorted;
 };
 
-const insertEmoji = (state, position, emojiData, needsSpace) => {
+const allowedAroundShortCode =
+  '><\u0085\u0020\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u0009\u000a\u000b\u000c\u000d';
+
+const insertEmoji = (state, position, emojiData) => {
   const oldText = state.get('text');
+  const previous = oldText[position - 1];
+  const needsSpace = emojiData.custom && previous && !allowedAroundShortCode.includes(previous);
   const emoji = needsSpace ? ' ' + emojiData.native : emojiData.native;
 
   return state.merge({
@@ -578,7 +583,7 @@ export const composeReducer = (state = initialState, action) => {
       return state;
     }
   case COMPOSE_EMOJI_INSERT:
-    return insertEmoji(state, action.position, action.emoji, action.needsSpace);
+    return insertEmoji(state, action.position, action.emoji);
   case REDRAFT:
     return state.withMutations(map => {
       map.set('text', action.raw_text || unescapeHTML(expandMentions(action.status)));
