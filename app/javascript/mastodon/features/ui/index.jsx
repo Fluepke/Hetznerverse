@@ -403,8 +403,12 @@ class UI extends PureComponent {
     }
   };
 
-  handleLayoutChange = debounce(() => {
-    this.props.dispatch(clearHeight()); // The cached heights are no longer accurate, invalidate
+  invalidateHeightCache = debounce(() => {
+    const width = window.innerWidth;
+    if (width !== this.heightCacheWidth) {
+      this.heightCacheWidth = width;
+      this.props.dispatch(clearHeight());
+    }
   }, 500, {
     trailing: true,
   });
@@ -413,10 +417,12 @@ class UI extends PureComponent {
     const layout = layoutFromWindow();
 
     if (layout !== this.props.layout) {
-      this.handleLayoutChange.cancel();
+      this.invalidateHeightCache.cancel();
+      this.heightCacheWidth = window.innerWidth;
       this.props.dispatch(changeLayout({ layout }));
-    } else {
-      this.handleLayoutChange();
+    } else if (window.innerWidth !== this.heightCacheWidth) {
+      // Height-only changes (like browser chrome moving) leave post widths intact.
+      this.invalidateHeightCache();
     }
   };
 
@@ -427,6 +433,7 @@ class UI extends PureComponent {
   componentDidMount () {
     const { signedIn } = this.props.identity;
 
+    this.heightCacheWidth = window.innerWidth;
     window.addEventListener('focus', this.handleWindowFocus, false);
     window.addEventListener('blur', this.handleWindowBlur, false);
     window.addEventListener('beforeunload', this.handleBeforeUnload, false);
@@ -452,6 +459,7 @@ class UI extends PureComponent {
   }
 
   componentWillUnmount () {
+    this.invalidateHeightCache.cancel();
     window.removeEventListener('focus', this.handleWindowFocus);
     window.removeEventListener('blur', this.handleWindowBlur);
     window.removeEventListener('beforeunload', this.handleBeforeUnload);
