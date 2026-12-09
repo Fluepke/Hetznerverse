@@ -35,6 +35,9 @@ const scoreRanking = [
 ] as const satisfies KeysOfUnion<AnyEmojiData>[];
 type ScoreRankingKeys = ArrayValues<typeof scoreRanking>;
 type ScoreRanking = Record<ScoreRankingKeys, number>;
+const emptyScores = Object.fromEntries(
+  scoreRanking.map((field) => [field, -1]),
+) as ScoreRanking;
 
 const identifierFields = new Set<ScoreRankingKeys>([
   'label',
@@ -144,11 +147,9 @@ export async function search({
       }
 
       const newScores = getScoreForEmoji(
-        {
-          ...emoji,
-          shortcodes: shortcodeResult.shortcodes,
-        },
+        emoji,
         token,
+        shortcodeResult.shortcodes,
       );
       if (!newScores) {
         continue;
@@ -252,51 +253,37 @@ function getIdentifier(emoji: AnyEmojiData) {
 }
 
 // Creates ranked scores for a given emoji.
-function getScoreForEmoji(emoji: AnyEmojiData, query: string) {
-  const scores = Object.fromEntries(
-    scoreRanking.map((field) => [field, -1]),
-  ) as ScoreRanking;
-  let hasScore = false;
+function getScoreForEmoji(
+  emoji: AnyEmojiData,
+  query: string,
+  legacyShortcodes?: string[],
+) {
+  let scores: ScoreRanking | undefined;
 
   for (const field of scoreRanking) {
-    if (hasField(emoji, field)) {
-      const value = emoji[field] as string | string[] | undefined;
-      if (value === undefined) {
-        continue;
-      }
-      const tokens = Array.isArray(value) ? value : [value];
-      const score = getScoreForEmojiTokens(
-        tokens.map((token) => token.toLowerCase()),
-        query,
-      );
+    const value =
+      field === 'shortcodes' && legacyShortcodes
+        ? legacyShortcodes
+        : hasField(emoji, field)
+          ? (emoji[field] as string | string[] | undefined)
+          : undefined;
+    if (value === undefined) continue;
 
-      if (score >= 0) {
-        scores[field] = score;
-        hasScore = true;
-      }
-    }
+    const score = Array.isArray(value)
+      ? getScoreForEmojiTokens(value, query)
+      : getScoreForEmojiToken(value, query);
+    if (score >= 0) (scores ??= { ...emptyScores })[field] = score;
   }
 
-  if (!hasScore) {
-    return null;
-  }
-
-  return scores;
+  return scores ?? null;
 }
 
 function combineEmojiScores(a: ScoreRanking, b: ScoreRanking): ScoreRanking {
-  const scores = Object.fromEntries(
-    scoreRanking.map((field) => [field, -1]),
-  ) as ScoreRanking;
+  const scores = { ...a };
 
   for (const rank of scoreRanking) {
-    if (a[rank] === -1) {
+    if (b[rank] >= 0 && (a[rank] < 0 || b[rank] < a[rank]))
       scores[rank] = b[rank];
-    } else if (b[rank] === -1) {
-      scores[rank] = a[rank];
-    } else {
-      scores[rank] = Math.min(a[rank], b[rank]);
-    }
   }
 
   return scores;
@@ -366,22 +353,22 @@ function getScoreForEmojiTokens(tokens: string[], query: string) {
   let lowestScore = -1;
 
   for (const token of tokens) {
-    let score = -1;
-    // Priority: exact match, prefix match, substring,
-    if (token === query) {
-      score = 0;
-    } else if (token.startsWith(query)) {
-      score = 1 + query.length / token.length;
-    } else if (token.includes(query)) {
-      score = 2 + query.length / token.length;
-    } // TODO: Add fuzzy search if needed
-
+    const score = getScoreForEmojiToken(token, query);
+    if (score === 0) return 0;
     if (score >= 0 && (score < lowestScore || lowestScore < 0)) {
       lowestScore = score;
     }
   }
 
   return lowestScore;
+}
+
+function getScoreForEmojiToken(value: string, query: string) {
+  const token = value.toLowerCase();
+  if (token === query) return 0;
+  if (token.startsWith(query)) return 1 + query.length / token.length;
+  if (token.includes(query)) return 2 + query.length / token.length;
+  return -1;
 }
 
 async function fullCustomSearch(query: string, existing = new Set<string>()) {
