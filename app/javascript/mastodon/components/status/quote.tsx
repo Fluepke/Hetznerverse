@@ -38,6 +38,7 @@ import {
 } from '@/mastodon/selectors/statuses';
 import { useAppDispatch, useAppSelector } from '@/mastodon/store';
 import type { RootState } from '@/mastodon/store';
+import { parseHtmlFragment } from '@/mastodon/utils/html';
 
 import { Avatar } from '../avatar';
 import { Button } from '../button';
@@ -102,6 +103,24 @@ export const StatusQuotePending: React.FC = () => {
         <Skeleton width='100%' />
       </CardBody>
     </Card>
+  );
+};
+
+const getQuotedStatusText = weakMapMemoize((status: AccountStatusShape) => {
+  const html = status.spoilerHtml
+    ? (status.translation?.spoilerHtml ?? status.spoilerHtml)
+    : (status.translation?.contentHtml ?? status.contentHtml);
+  return parseHtmlFragment(html).textContent;
+});
+
+export const QuotedStatusText: React.FC<{ id: string }> = ({ id }) => {
+  const status = useAppSelector((state) => selectAccountStatus(state, id));
+  if (!status) return null;
+
+  return (
+    <span lang={status.translation?.language ?? status.language}>
+      {getQuotedStatusText(status)}
+    </span>
   );
 };
 

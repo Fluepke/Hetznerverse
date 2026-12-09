@@ -1,4 +1,4 @@
-import { useCallback, useContext, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 
 import classNames from 'classnames';
 
@@ -19,7 +19,7 @@ import { getStatusHidden } from 'mastodon/selectors/filters';
 import { useAppSelector, useAppDispatch } from 'mastodon/store';
 
 import type { LabelRenderer } from './notification_group_with_status';
-import { NotificationPlaceholderContext } from './notification_placeholder_context';
+import { useNotificationPlaceholder } from './notification_placeholder_context';
 
 export const NotificationWithStatus: React.FC<{
   type: string;
@@ -41,11 +41,10 @@ export const NotificationWithStatus: React.FC<{
   unread,
 }) => {
   const dispatch = useAppDispatch();
-  const isPlaceholder = useContext(NotificationPlaceholderContext);
-  const [hasInteracted, setHasInteracted] = useState(false);
+  const { compact, retainInteractiveContent } = useNotificationPlaceholder();
 
   const compactStatus = useAppSelector((state) => {
-    if (!isPlaceholder || hasInteracted || !statusId) return false;
+    if (!compact || !statusId) return false;
 
     const status = state.statuses.get(statusId);
     if (
@@ -59,9 +58,6 @@ export const NotificationWithStatus: React.FC<{
     const attachments = status.get('media_attachments');
     return !attachments || (isList(attachments) && attachments.isEmpty());
   });
-  const retainInteractiveStatus = useCallback(() => {
-    setHasInteracted(true);
-  }, []);
 
   const account = useAppSelector((state) =>
     state.accounts.get(accountIds.at(0) ?? ''),
@@ -123,8 +119,8 @@ export const NotificationWithStatus: React.FC<{
             'notification-ungrouped--direct': isPrivateMention,
           },
         )}
-        onFocus={retainInteractiveStatus}
-        onPointerDown={retainInteractiveStatus}
+        onFocus={retainInteractiveContent}
+        onPointerDown={retainInteractiveContent}
         tabIndex={0}
       >
         <h2 className='notification-ungrouped__header'>

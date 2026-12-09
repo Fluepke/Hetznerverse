@@ -6,7 +6,10 @@ import classNames from 'classnames';
 import { replyComposeById } from '@/mastodon/actions/compose_typed';
 import { LinkedDisplayName } from '@/mastodon/components/display_name';
 import { StatusContext } from '@/mastodon/components/status/hooks';
-import { QuotedStatus } from '@/mastodon/components/status/quote';
+import {
+  QuotedStatus,
+  QuotedStatusText,
+} from '@/mastodon/components/status/quote';
 import { navigateToStatus } from 'mastodon/actions/statuses';
 import { Avatar } from 'mastodon/components/avatar';
 import { AvatarGroup } from 'mastodon/components/avatar_group';
@@ -16,6 +19,8 @@ import { Icon } from 'mastodon/components/icon';
 import { RelativeTimestamp } from 'mastodon/components/relative_timestamp';
 import { NOTIFICATIONS_GROUP_MAX_AVATARS } from 'mastodon/models/notification_group';
 import { useAppSelector, useAppDispatch } from 'mastodon/store';
+
+import { useNotificationPlaceholder } from './notification_placeholder_context';
 
 const AVATAR_SIZE = 28;
 
@@ -61,6 +66,7 @@ export const NotificationGroupWithStatus: React.FC<{
   additionalContent,
 }) => {
   const dispatch = useAppDispatch();
+  const { compact, retainInteractiveContent } = useNotificationPlaceholder();
   const account = useAppSelector((state) =>
     state.accounts.get(accountIds.at(0) ?? ''),
   );
@@ -104,6 +110,8 @@ export const NotificationGroupWithStatus: React.FC<{
           },
         )}
         tabIndex={0}
+        onFocus={retainInteractiveContent}
+        onPointerDown={retainInteractiveContent}
       >
         <div className='notification-group__icon'>
           <Icon icon={icon} id={iconId} />
@@ -112,13 +120,15 @@ export const NotificationGroupWithStatus: React.FC<{
         <div className='notification-group__main'>
           <div className='notification-group__main__header'>
             <div className='notification-group__main__header__wrapper'>
-              <AvatarGroup avatarHeight={AVATAR_SIZE}>
-                {accountIds
-                  .slice(0, NOTIFICATIONS_GROUP_MAX_AVATARS)
-                  .map((id) => (
-                    <AvatarById key={id} accountId={id} />
-                  ))}
-              </AvatarGroup>
+              {!compact && (
+                <AvatarGroup avatarHeight={AVATAR_SIZE}>
+                  {accountIds
+                    .slice(0, NOTIFICATIONS_GROUP_MAX_AVATARS)
+                    .map((id) => (
+                      <AvatarById key={id} accountId={id} />
+                    ))}
+                </AvatarGroup>
+              )}
 
               {actions && (
                 <div className='notification-group__actions'>{actions}</div>
@@ -142,7 +152,11 @@ export const NotificationGroupWithStatus: React.FC<{
             <StatusContext.Provider
               value={{ id: statusId, contextType: 'notifications' }}
             >
-              <QuotedStatus id={statusId} clamp />
+              {compact ? (
+                <QuotedStatusText id={statusId} />
+              ) : (
+                <QuotedStatus id={statusId} clamp />
+              )}
             </StatusContext.Provider>
           )}
 
