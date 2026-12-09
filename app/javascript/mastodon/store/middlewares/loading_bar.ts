@@ -4,6 +4,7 @@ import {
   isFulfilled as isThunkActionFulfilled,
   isRejected as isThunkActionRejected,
   isAction,
+  SHOULD_AUTOBATCH,
 } from '@reduxjs/toolkit';
 import type { Middleware, UnknownAction } from '@reduxjs/toolkit';
 
@@ -39,6 +40,10 @@ export const loadingBarMiddleware = (
   config: Config = {},
 ): Middleware<{ skipLoading?: boolean }, RootState> => {
   const promiseTypeSuffixes = config.promiseTypeSuffixes ?? defaultTypeSuffixes;
+  const [pending, fulfilled, rejected] = promiseTypeSuffixes;
+  const isPendingType = new RegExp(`${pending}$`);
+  const isFulfilledType = new RegExp(`${fulfilled}$`);
+  const isRejectedType = new RegExp(`${rejected}$`);
 
   return ({ dispatch }) =>
     (next) =>
@@ -60,25 +65,20 @@ export const loadingBarMiddleware = (
         !action.skipLoading &&
         typeof action.type === 'string'
       ) {
-        const [PENDING, FULFILLED, REJECTED] = promiseTypeSuffixes;
-
-        const isPendingRegexp = new RegExp(`${PENDING}$`, 'g');
-        const isFulfilledRegexp = new RegExp(`${FULFILLED}$`, 'g');
-        const isRejectedRegexp = new RegExp(`${REJECTED}$`, 'g');
-
-        if (action.type.match(isPendingRegexp)) {
+        if (isPendingType.test(action.type)) {
           isPending = true;
-        } else if (action.type.match(isFulfilledRegexp)) {
+        } else if (isFulfilledType.test(action.type)) {
           isFulfilled = true;
-        } else if (action.type.match(isRejectedRegexp)) {
+        } else if (isRejectedType.test(action.type)) {
           isRejected = true;
         }
       }
 
-      if (isPending) {
-        dispatch(showLoading());
-      } else if (isFulfilled || isRejected) {
-        dispatch(hideLoading());
+      if (isPending || isFulfilled || isRejected) {
+        // Reduce the loading counter now and let the lifecycle action notify
+        // subscribers once the rest of the state has been updated.
+        const loading = isPending ? showLoading() : hideLoading();
+        dispatch({ ...loading, meta: { [SHOULD_AUTOBATCH]: true } });
       }
 
       return next(action);
