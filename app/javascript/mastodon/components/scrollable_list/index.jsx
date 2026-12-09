@@ -74,9 +74,15 @@ class ScrollableList extends PureComponent {
     return hasMore && !isLoading && !!onLoadMore;
   }
 
-  handleScroll = throttle(() => {
+  handleScroll = throttle((event) => {
     if (this.scrollCheckFrame != null || this.scrollCheckTask != null) return;
     if (!this.props.onScroll && !this.props.onScrollToTop && !this.canLoadMore()) return;
+
+    // Keep mount and background checks independent of animation frames.
+    if (!event || document.hidden) {
+      this.updateScrollState();
+      return;
+    }
 
     // Let this frame's scroll handlers and rendering settle before reading layout.
     this.scrollCheckFrame = requestAnimationFrame(() => {
