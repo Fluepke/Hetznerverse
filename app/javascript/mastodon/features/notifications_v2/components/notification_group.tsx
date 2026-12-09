@@ -4,6 +4,7 @@ import { navigateToProfile } from 'mastodon/actions/accounts';
 import { mentionComposeById } from 'mastodon/actions/compose';
 import { Hotkeys } from 'mastodon/components/hotkeys';
 import type { NotificationGroup as NotificationGroupModel } from 'mastodon/models/notification_group';
+import { selectNotificationGroup } from 'mastodon/selectors/notifications';
 import { useAppSelector, useAppDispatch } from 'mastodon/store';
 
 import { NotificationAdminReport } from './notification_admin_report';
@@ -28,17 +29,12 @@ export const NotificationGroup: React.FC<{
   unread: boolean;
 }> = ({ notificationGroupId, unread }) => {
   const notificationGroup = useAppSelector((state) =>
-    state.notificationGroups.groups.find(
-      (item) => item.type !== 'gap' && item.group_key === notificationGroupId,
-    ),
+    selectNotificationGroup(state, notificationGroupId),
   );
 
   const dispatch = useAppDispatch();
 
-  const accountId =
-    notificationGroup?.type === 'gap'
-      ? undefined
-      : notificationGroup?.sampleAccountIds[0];
+  const accountId = notificationGroup?.sampleAccountIds[0];
 
   const handlers = useMemo(
     () => ({
@@ -53,7 +49,7 @@ export const NotificationGroup: React.FC<{
     [dispatch, accountId],
   );
 
-  if (!notificationGroup || notificationGroup.type === 'gap') return null;
+  if (!notificationGroup) return null;
 
   let content;
 

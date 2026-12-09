@@ -46,6 +46,23 @@ export const selectNotificationGroups = createSelector(
   filterNotificationsByAllowedTypes,
 );
 
+const selectNotificationGroupsByKey = createSelector(
+  [(state: RootState) => state.notificationGroups.groups],
+  (groups) => {
+    const groupsByKey = new Map<string, NotificationGroup>();
+    for (const group of groups) {
+      if (group.type !== 'gap' && !groupsByKey.has(group.group_key))
+        groupsByKey.set(group.group_key, group);
+    }
+    return groupsByKey;
+  },
+);
+
+export const selectNotificationGroup = (
+  state: RootState,
+  groupKey: NotificationGroup['group_key'],
+) => selectNotificationGroupsByKey(state).get(groupKey);
+
 const selectPendingNotificationGroups = createSelector(
   [
     selectSettingsNotificationsQuickFilterShow,
