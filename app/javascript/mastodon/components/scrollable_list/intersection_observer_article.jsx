@@ -26,7 +26,7 @@ export default class IntersectionObserverArticle extends Component {
     isHidden: false, // set to true in requestIdleCallback to trigger un-render
   };
 
-  cancelHide = null;
+  hideBatch = null;
 
   shouldComponentUpdate (nextProps, nextState) {
     const isUnrendered = !this.state.isIntersecting && (this.state.isHidden || !!this.props.cachedHeight);
@@ -80,26 +80,26 @@ export default class IntersectionObserverArticle extends Component {
   }
 
   componentWillUnmount () {
-    this.cancelHide?.();
+    this.cancelPendingHide();
     const { intersectionObserverWrapper } = this.props;
     intersectionObserverWrapper.unobserve(this.node);
 
     this.componentMounted = false;
   }
 
-  handleIntersection = (entry, deferHide) => {
+  handleIntersection = (entry, batch) => {
     const wasIntersecting = this.entry?.isIntersecting ?? false;
     this.entry = entry;
 
     if (wasIntersecting && !entry.isIntersecting) {
       // Avoid replacing a post with a placeholder during a quick reversal.
-      this.cancelHide = deferHide(this.hideAfterLeaving);
+      this.hideBatch = batch;
+      this.props.intersectionObserverWrapper.deferHide(batch, this.hideAfterLeaving);
       return;
     }
 
-    if (entry.isIntersecting && this.cancelHide) {
-      this.cancelHide();
-      this.cancelHide = null;
+    if (entry.isIntersecting && this.hideBatch) {
+      this.cancelPendingHide();
     } else if (entry.isIntersecting !== wasIntersecting) {
       this.updateVisibility(entry);
     }
@@ -110,8 +110,15 @@ export default class IntersectionObserverArticle extends Component {
     }
   };
 
+  cancelPendingHide () {
+    if (this.hideBatch) {
+      this.props.intersectionObserverWrapper.cancelHide(this.hideBatch, this.hideAfterLeaving);
+      this.hideBatch = null;
+    }
+  }
+
   hideAfterLeaving = () => {
-    this.cancelHide = null;
+    this.hideBatch = null;
     this.updateVisibility(this.entry);
     this.scheduleIntersectionUpdate();
   };

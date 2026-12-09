@@ -12,38 +12,25 @@ class IntersectionObserverWrapper {
   callbacks = new Map();
   observer = null;
   resizeObserver = null;
-  hideTimers = new Set();
+  hideBatches = new Set();
 
   connect (options) {
     const onIntersection = (entries) => {
-      let deferredHides;
-      let timer = null;
-      const deferHide = (hide) => {
-        deferredHides ??= new Set();
-        deferredHides.add(hide);
-        return () => {
-          deferredHides.delete(hide);
-          if (timer !== null && deferredHides.size === 0) {
-            clearTimeout(timer);
-            this.hideTimers.delete(timer);
-            timer = null;
-          }
-        };
-      };
+      const batch = { callbacks: null, timer: null };
 
       for (const entry of entries) {
-        this.callbacks.get(entry.target)?.onIntersection(entry, deferHide);
+        this.callbacks.get(entry.target)?.onIntersection(entry, batch);
       }
 
       // Posts leaving in the same observer delivery share one grace-period timer.
-      if (deferredHides?.size > 0) {
-        timer = setTimeout(() => {
-          this.hideTimers.delete(timer);
-          timer = null;
-          for (const hide of deferredHides) hide();
-          deferredHides.clear();
+      if (batch.callbacks?.size > 0) {
+        batch.timer = setTimeout(() => {
+          this.hideBatches.delete(batch);
+          batch.timer = null;
+          for (const hide of batch.callbacks) hide();
+          batch.callbacks.clear();
         }, OFFSCREEN_GRACE_MS);
-        this.hideTimers.add(timer);
+        this.hideBatches.add(batch);
       }
     };
 
@@ -60,6 +47,20 @@ class IntersectionObserverWrapper {
 
     for (const [node, { observeSize }] of this.callbacks) {
       this.observeNode(node, observeSize);
+    }
+  }
+
+  deferHide (batch, hide) {
+    batch.callbacks ??= new Set();
+    batch.callbacks.add(hide);
+  }
+
+  cancelHide (batch, hide) {
+    batch.callbacks.delete(hide);
+    if (batch.timer !== null && batch.callbacks.size === 0) {
+      clearTimeout(batch.timer);
+      batch.timer = null;
+      this.hideBatches.delete(batch);
     }
   }
 
@@ -94,8 +95,12 @@ class IntersectionObserverWrapper {
   }
 
   disconnect () {
-    for (const timer of this.hideTimers) clearTimeout(timer);
-    this.hideTimers.clear();
+    for (const batch of this.hideBatches) {
+      clearTimeout(batch.timer);
+      batch.timer = null;
+      batch.callbacks.clear();
+    }
+    this.hideBatches.clear();
 
     if (this.observer) {
       this.callbacks.clear();
