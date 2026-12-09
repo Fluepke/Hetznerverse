@@ -78,7 +78,7 @@ export default class StatusList extends ImmutablePureComponent {
       return element;
     };
 
-    let scrollableContent = statusIds.map((statusId, index) => {
+    let scrollableContent = Array.from(statusIds, (statusId, index) => {
       switch(statusId) {
       case TIMELINE_SUGGESTIONS:
         return (
@@ -99,7 +99,7 @@ export default class StatusList extends ImmutablePureComponent {
     });
 
     if (featuredStatusIds) {
-      scrollableContent = featuredStatusIds.map(statusId => {
+      scrollableContent = Array.from(featuredStatusIds, statusId => {
         if (statusId === TIMELINE_PINNED_VIEW_ALL) {
           return <PinnedShowAllButton key={TIMELINE_PINNED_VIEW_ALL} />
         }

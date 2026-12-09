@@ -363,7 +363,7 @@ class ScrollableList extends PureComponent {
     // A paginated feed does not know its total until the last page arrives.
     let size = '-1';
     if (!hasMore || !onLoadMore) {
-      size = String(keyedChildren && children ? children.size : Children.count(children));
+      size = String(keyedChildren && children ? children.length : Children.count(children));
     }
     const sizeChanged = size !== this.articleSetSize;
     this.articleSetSize = size;
@@ -437,7 +437,7 @@ class ScrollableList extends PureComponent {
     const getArticle = this.getArticleElement(saveHeightKey, cachedMediaWidth);
     if (keyedChildren && children) {
       // StatusList supplies a flat list of keyed elements. Keep the cached wrappers.
-      return Array.from(children, getArticle);
+      return children.map(getArticle);
     }
 
     return Children.map(children, getArticle);
