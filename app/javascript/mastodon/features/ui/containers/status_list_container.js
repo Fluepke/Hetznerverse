@@ -10,7 +10,7 @@ import StatusList from '@/mastodon/components/status_list';
 import { FilterBoost, FilterQuote, FilterReply } from '@/mastodon/reducers/timeline_status_filters';
 
 const getContentFilterMask = createSelector(
-  [(state, { type }) => state.getIn(['settings', type, 'shows'])],
+  [(state, type) => state.getIn(['settings', type, 'shows'])],
   (shows) => {
     let mask = 0;
     if (shows?.get('reblog') === false) mask |= FilterBoost;
@@ -21,7 +21,7 @@ const getContentFilterMask = createSelector(
 );
 
 const makeGetStatusIds = (pending = false) => createSelector([
-  (state, { type, maxItems }) => {
+  (state, type, maxItems) => {
     const items = state.getIn(['timelines', type, pending ? 'pendingItems' : 'items'], ImmutableList());
 
     if (maxItems) {
@@ -31,8 +31,8 @@ const makeGetStatusIds = (pending = false) => createSelector([
     return items;
   },
   getContentFilterMask,
-  (state, { type }) => type === 'home' || type === 'account' ? state.get('timelineStatusFilters').direct : null,
-  (state, props) => getContentFilterMask(state, props) ? state.get('timelineStatusFilters').content : null,
+  (state, type) => type === 'home' || type === 'account' ? state.get('timelineStatusFilters').direct : null,
+  (state, type) => getContentFilterMask(state, type) ? state.get('timelineStatusFilters').content : null,
 ], (statusIds, mask, direct, content) => {
   if (!direct?.size && !content?.size) return statusIds;
 
@@ -42,6 +42,10 @@ const makeGetStatusIds = (pending = false) => createSelector([
 const makeMapStateToProps = () => {
   const getStatusIds = makeGetStatusIds();
   const getPendingStatusIds = makeGetStatusIds(true);
+  const getLastId = createSelector(
+    [(state, type) => state.getIn(['timelines', type, 'items'])],
+    items => items?.findLast(id => !isNonStatusId(id)),
+  );
 
   /**
    * @param {import('mastodon/store').RootState} state
@@ -51,12 +55,12 @@ const makeMapStateToProps = () => {
    * @param {number} [props.maxItems]
    */
   const mapStateToProps = (state, { timelineId, initialLoadingState = true, maxItems }) => ({
-    statusIds: getStatusIds(state, { type: timelineId, maxItems }),
-    lastId:    state.getIn(['timelines', timelineId, 'items'])?.findLast(id => !isNonStatusId(id)),
+    statusIds: getStatusIds(state, timelineId, maxItems),
+    lastId:    getLastId(state, timelineId),
     isLoading: state.getIn(['timelines', timelineId, 'isLoading'], initialLoadingState),
     isPartial: state.getIn(['timelines', timelineId, 'isPartial'], false),
     hasMore:   state.getIn(['timelines', timelineId, 'hasMore']),
-    numPending: getPendingStatusIds(state, { type: timelineId }).size,
+    numPending: getPendingStatusIds(state, timelineId).size,
   });
 
   return mapStateToProps;
@@ -76,4 +80,21 @@ const mapDispatchToProps = (dispatch, { timelineId }) => ({
 
 });
 
-export default connect(makeMapStateToProps, mapDispatchToProps)(StatusList);
+const timelineViewFields = ['items', 'pendingItems', 'isLoading', 'isPartial', 'hasMore'];
+
+export default connect(makeMapStateToProps, mapDispatchToProps, null, {
+  areStatesEqual(next, previous, { timelineId }, { timelineId: previousId }) {
+    if (timelineId !== previousId ||
+        next.settings !== previous.settings ||
+        next.timelineStatusFilters !== previous.timelineStatusFilters) {
+      return false;
+    }
+
+    if (next.timelines === previous.timelines) return true;
+
+    const timeline = next.timelines.get(timelineId);
+    const previousTimeline = previous.timelines.get(timelineId);
+    return timeline === previousTimeline ||
+      timelineViewFields.every(field => timeline?.get(field) === previousTimeline?.get(field));
+  },
+})(StatusList);
