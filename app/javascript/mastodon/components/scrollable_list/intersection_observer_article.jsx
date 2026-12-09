@@ -6,6 +6,7 @@ import { weakMapMemoize } from '@reduxjs/toolkit';
 import getRectFromEntry from '../../features/ui/util/get_rect_from_entry';
 import scheduleIdleTask from '../../features/ui/util/schedule_idle_task';
 import { Article } from './components';
+import { MeasuringArticleContext } from './measurement_context';
 
 const getArticleContents = weakMapMemoize((children, hidden) => children && cloneElement(children, { hidden }));
 const OFFSCREEN_GRACE_MS = 250;
@@ -31,7 +32,9 @@ export default class IntersectionObserverArticle extends Component {
   shouldComponentUpdate (nextProps, nextState) {
     const isUnrendered = !this.state.isIntersecting && (this.state.isHidden || !!this.props.cachedHeight);
     const willBeUnrendered = !nextState.isIntersecting && (nextState.isHidden || !!nextProps.cachedHeight);
-    if (isUnrendered !== willBeUnrendered || nextProps.id !== this.props.id) {
+    if (isUnrendered !== willBeUnrendered ||
+        nextProps.id !== this.props.id ||
+        nextState.isIntersecting !== this.state.isIntersecting) {
       return true;
     }
 
@@ -157,6 +160,11 @@ export default class IntersectionObserverArticle extends Component {
   render () {
     const { children, id } = this.props;
     const height = this.getPlaceholderHeight();
+    const contents = (
+      <MeasuringArticleContext.Provider value={!height && !this.state.isIntersecting}>
+        {getArticleContents(children, !!height)}
+      </MeasuringArticleContext.Provider>
+    );
 
     if (height) {
       return (
@@ -165,14 +173,14 @@ export default class IntersectionObserverArticle extends Component {
           style={{ height, opacity: 0, overflow: 'hidden', overflowAnchor: 'none' }}
           data-id={id}
         >
-          {getArticleContents(children, true)}
+          {contents}
         </Article>
       );
     }
 
     return (
       <Article ref={this.handleRef} data-id={id}>
-        {getArticleContents(children, false)}
+        {contents}
       </Article>
     );
   }

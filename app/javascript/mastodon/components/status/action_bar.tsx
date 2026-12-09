@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useContext, useEffect, useId, useState } from 'react';
 
 import { FormattedMessage, useIntl } from 'react-intl';
 
@@ -19,10 +19,17 @@ import {
 } from '@/mastodon/store/typed_functions';
 
 import { AnimatedNumber } from '../animated_number';
-import { Button, IconButton, ToggleButton, ToggleIconButton } from '../button';
+import {
+  Button,
+  buttonClasses,
+  IconButton,
+  ToggleButton,
+  ToggleIconButton,
+} from '../button';
 import { Icon } from '../icon';
 import { Menu, MenuItem, MenuList, MenuTrigger } from '../menu';
 import { Popover } from '../popover';
+import { MeasuringArticleContext } from '../scrollable_list/measurement_context';
 
 import { useStatusContext, useStatusIcons } from './hooks';
 import {
@@ -39,7 +46,26 @@ interface StatusActionBarProps {
   withCounters?: boolean;
 }
 
-export const StatusActionBar: React.FC<StatusActionBarProps> = ({
+const StatusActionBarPlaceholder = () => (
+  <div
+    aria-hidden
+    className={classNames(classes.actions, classes.actionBarPlaceholder)}
+  >
+    <span className={classNames(buttonClasses.base, buttonClasses.sm)}>
+      <span className={buttonClasses.icon} />
+      <span className={buttonClasses.label}>&nbsp;</span>
+    </span>
+  </div>
+);
+
+export const StatusActionBar: React.FC<StatusActionBarProps> = (props) =>
+  useContext(MeasuringArticleContext) ? (
+    <StatusActionBarPlaceholder />
+  ) : (
+    <StatusActionControls {...props} />
+  );
+
+const StatusActionControls: React.FC<StatusActionBarProps> = ({
   statusId,
   reblogId,
   withDismiss,
