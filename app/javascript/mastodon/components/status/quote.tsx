@@ -1,5 +1,12 @@
 import type React from 'react';
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  memo,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 
 import { FormattedMessage, useIntl } from 'react-intl';
 
@@ -49,6 +56,7 @@ import { EmojiHTML } from '../emoji/html';
 import { Icon } from '../icon';
 import { PopoverMenuCard } from '../menu/card';
 import { RelativeTimestamp } from '../relative_timestamp';
+import { MeasuringArticleContext } from '../scrollable_list/measurement_context';
 import { Skeleton } from '../skeleton';
 
 import {
@@ -240,6 +248,7 @@ const QuotedStatusBody: React.FC<{
   );
 
   const { contextType } = useStatusContext();
+  const measuring = useContext(MeasuringArticleContext);
 
   if (status.spoilerHtml) {
     return (
@@ -353,6 +362,7 @@ const QuotedStatusBody: React.FC<{
           {imageAttachments.map((attachment, index) => (
             <StatusImage
               lazyLoad
+              measurementOnly={measuring}
               showAlt
               statusId={linkStatus ? status.id : undefined}
               attachment={attachment}

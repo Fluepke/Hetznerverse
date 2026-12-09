@@ -26,6 +26,7 @@ interface StatusImageProps {
   sensitive?: boolean;
   showAlt?: boolean;
   lazyLoad?: boolean;
+  measurementOnly?: boolean;
   autoPlay?: boolean;
   style?: React.CSSProperties;
   index?: number;
@@ -44,6 +45,7 @@ export const StatusImage: React.FC<
   index,
   showAlt = false,
   lazyLoad = false,
+  measurementOnly = false,
   ...props
 }) => {
   const [loaded, { onTrue: onLoaded }] = useToggle();
@@ -61,7 +63,7 @@ export const StatusImage: React.FC<
       data-index={index}
       style={wrapperStyle}
     >
-      {(sensitive || !loaded) && attachment.blurhash && (
+      {!measurementOnly && (sensitive || !loaded) && attachment.blurhash && (
         <Blurhash
           hash={attachment.blurhash}
           className={classes.blurHash}
@@ -70,7 +72,7 @@ export const StatusImage: React.FC<
         />
       )}
 
-      {!sensitive && (
+      {!measurementOnly && !sensitive && (
         <StatusImageContent
           attachment={attachment}
           statusId={statusId}
@@ -79,9 +81,9 @@ export const StatusImage: React.FC<
         />
       )}
 
-      {children}
+      {!measurementOnly && children}
 
-      {attachment.description && showAlt && (
+      {!measurementOnly && attachment.description && showAlt && (
         <AltTextBadge
           description={attachment.description}
           className={classes.imageAltBadge}
