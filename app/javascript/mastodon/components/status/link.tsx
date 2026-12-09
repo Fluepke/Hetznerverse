@@ -144,7 +144,9 @@ const LinkEmbedCard: React.FC<{
     return (
       <div className={classes.cardMedia}>
         <div className={classes.cardMediaSpoiler}>
-          {!measuring && (
+          {measuring ? (
+            <span className={classes.cardMediaPlaceholder} aria-hidden />
+          ) : (
             <Blurhash
               hash={card.blurhash}
               dummy={!useBlurhash}

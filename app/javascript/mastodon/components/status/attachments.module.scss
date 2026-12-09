@@ -150,10 +150,15 @@
   position: relative;
   width: 100%;
 
-  > canvas {
+  > canvas,
+  > .cardMediaPlaceholder {
     height: 100%;
     width: 100%;
   }
+}
+
+.cardMediaPlaceholder {
+  display: inline-block;
 }
 
 .cardAuthors {
