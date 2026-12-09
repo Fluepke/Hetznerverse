@@ -52,6 +52,7 @@ export const config: UserConfigFnPromise = async ({ mode, command }) => {
   const entrypoints = await findEntrypoints();
   let applicationOnlyModules = new Set<string>();
   let deferredComposerModules = new Set<string>();
+  let sharedPostModules = new Set<string>();
 
   return {
     root: jsRoot,
@@ -167,6 +168,16 @@ export const config: UserConfigFnPromise = async ({ mode, command }) => {
                   );
                 },
               },
+              {
+                name: 'post-entrypoints-shared',
+                minShareCount: 2,
+                maxModuleSize: 16 * 1024,
+                maxSize: 128 * 1024,
+                includeDependenciesRecursively: false,
+                test: (id) =>
+                  /(?:\.[jt]sx?|\.svg\?react|\.mjs)$/.test(id) &&
+                  sharedPostModules.has(id),
+              },
             ],
           },
           chunkFileNames({ facadeModuleId, name }) {
@@ -238,6 +249,31 @@ export const config: UserConfigFnPromise = async ({ mode, command }) => {
             [applicationEntry],
             getModuleInfo,
           );
+          const embedEntry = entrypoints.embed;
+          const wrapstodonEntry = entrypoints.wrapstodon;
+          if (embedEntry && wrapstodonEntry) {
+            const embed = collectStaticModules([embedEntry], getModuleInfo);
+            const wrapstodon = collectStaticModules(
+              [wrapstodonEntry],
+              getModuleInfo,
+            );
+            const postEntrypoints = ['application', 'embed', 'wrapstodon'];
+            const unrelatedModules = collectStaticModules(
+              Object.entries(entrypoints)
+                .filter(([name]) => !postEntrypoints.includes(name))
+                .map(([, entry]) => entry),
+              getModuleInfo,
+            );
+            // Only join modules that all three entrypoints already load.
+            sharedPostModules = new Set(
+              [...applicationOnlyModules].filter(
+                (id) =>
+                  embed.has(id) &&
+                  wrapstodon.has(id) &&
+                  !unrelatedModules.has(id),
+              ),
+            );
+          }
           const composerEntry = path.resolve(
             jsRoot,
             'mastodon/features/compose/panel.tsx',
