@@ -286,7 +286,8 @@ export const Status = memo(function Status({
           <div
             className={classNames(
               classes.contentWrapper,
-              classes.contentWarningBlur,
+              (isFiltered || !!status.spoiler_text) &&
+                classes.contentWarningBlur,
               isHidden && classes.contentWarningBlurActive,
               !showDespiteFilter && isFiltered && classes.isFiltered,
             )}
