@@ -10,6 +10,7 @@ import { useTimeout } from 'mastodon/hooks/useTimeout';
 const offset: PopoverProps['offset'] = { crossAxis: -12, mainAxis: 4 } as const;
 const enterDelay = 750;
 const leaveDelay = 150;
+const scrollQuietPeriod = 100;
 // Only open the card if the mouse was moved within this time,
 // to avoid triggering the card without intentional mouse movement
 // (e.g. when content changed underneath the mouse cursor)
@@ -26,7 +27,6 @@ export const HoverCardController: React.FC = () => {
   const cardRef = useRef<HTMLDivElement>(null);
   const [setLeaveTimeout, cancelLeaveTimeout] = useTimeout();
   const [setEnterTimeout, cancelEnterTimeout, delayEnterTimeout] = useTimeout();
-  const [setScrollTimeout] = useTimeout();
   const lastMouseMoveTime = useRef<number>(0);
 
   const handleClose = useCallback(() => {
@@ -44,7 +44,7 @@ export const HoverCardController: React.FC = () => {
   }
 
   useEffect(() => {
-    let isScrolling = false;
+    let lastScrollTime = -Infinity;
     let isUsingTouch = false;
     let currentAnchor: HTMLElement | null = null;
     let currentTitle: string | null = null;
@@ -83,13 +83,23 @@ export const HoverCardController: React.FC = () => {
         return;
       }
 
+      if (
+        target !== currentAnchor &&
+        target !== cardRef.current &&
+        !isHoverCardAnchor(target)
+      ) {
+        return;
+      }
+
       // This 0ms timeout is needed to push processing of this code
       // until after the mousemove event was run, in order to be able
       // to track the most recent value of lastMouseMoveTime.current
       setTimeout(() => {
         // Check if mouse moved within the active movement threshold
-        const timeSinceLastMove = Date.now() - lastMouseMoveTime.current;
+        const now = Date.now();
+        const timeSinceLastMove = now - lastMouseMoveTime.current;
         const hasRecentMovement = timeSinceLastMove < activeMovementThreshold;
+        const isScrolling = now - lastScrollTime < scrollQuietPeriod;
 
         // Bail out if we're scrolling, a touch is active,
         // or if there was no active mouse movement
@@ -142,14 +152,9 @@ export const HoverCardController: React.FC = () => {
       }
     };
 
-    const handleScrollEnd = () => {
-      isScrolling = false;
-    };
-
     const handleScroll = () => {
-      isScrolling = true;
+      lastScrollTime = Date.now();
       cancelEnterTimeout();
-      setScrollTimeout(handleScrollEnd, 100);
     };
 
     const handleMouseMove = (e: MouseEvent) => {
@@ -202,7 +207,6 @@ export const HoverCardController: React.FC = () => {
   }, [
     setEnterTimeout,
     setLeaveTimeout,
-    setScrollTimeout,
     cancelEnterTimeout,
     cancelLeaveTimeout,
     delayEnterTimeout,
