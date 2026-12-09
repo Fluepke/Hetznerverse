@@ -184,7 +184,13 @@ export default class IntersectionObserverArticle extends Component {
       return (
         <Article
           ref={this.handleRef}
-          style={{ height, opacity: 0, overflow: 'hidden', overflowAnchor: 'none' }}
+          style={{
+            height,
+            opacity: 0,
+            overflow: 'hidden',
+            overflowAnchor: 'none',
+            contentVisibility: 'auto',
+          }}
           data-id={id}
         >
           {contents}
