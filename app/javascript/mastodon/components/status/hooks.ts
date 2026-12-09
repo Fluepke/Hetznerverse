@@ -24,7 +24,7 @@ import { openModal } from '@/mastodon/actions/modal';
 import { initMuteModal } from '@/mastodon/actions/mutes';
 import { toggleStatusSpoilers } from '@/mastodon/actions/statuses';
 import { useRelationship } from '@/mastodon/hooks/useRelationship';
-import { useStatus } from '@/mastodon/hooks/useStatus';
+import { useAccountStatus } from '@/mastodon/hooks/useStatus';
 import { useToggle } from '@/mastodon/hooks/useToggle';
 import { useIdentity } from '@/mastodon/identity_context';
 import { quickBoosting } from '@/mastodon/initial_state';
@@ -46,10 +46,15 @@ import type {
   StatusInteractionsAllowed,
 } from '@/mastodon/selectors/statuses';
 import {
+  selectPlainStatus,
   selectStatusConditions,
   selectStatusInteractionsAllowed,
 } from '@/mastodon/selectors/statuses';
-import { useAppSelector, useAppDispatch } from '@/mastodon/store';
+import {
+  createAppSelector,
+  useAppSelector,
+  useAppDispatch,
+} from '@/mastodon/store';
 import type { AppDispatch } from '@/mastodon/store';
 import type { OnElementHandler } from '@/mastodon/utils/html';
 
@@ -324,14 +329,15 @@ const iconMessages = defineMessages({
   },
 });
 
+const selectStatusToolbarData = createAppSelector(
+  [selectPlainStatus, selectStatusConditions, selectStatusInteractionsAllowed],
+  (status, conditions, interactions) => ({ status, conditions, interactions }),
+);
+
 export function useStatusIcons(statusId: string) {
   const intl = useIntl();
-  const conditions = useAppSelector((state) =>
-    selectStatusConditions(state, statusId),
-  );
-  const status = useStatus(statusId);
-  const interactions = useAppSelector((state) =>
-    selectStatusInteractionsAllowed(state, statusId),
+  const { status, conditions, interactions } = useAppSelector((state) =>
+    selectStatusToolbarData(state, statusId),
   );
   const interactionFactory = useStatusInteractionFactory(statusId);
 
@@ -391,6 +397,7 @@ export function useStatusIcons(statusId: string) {
   };
 
   return {
+    status,
     reply,
     boost,
     quote,
@@ -630,56 +637,42 @@ const menuMessages = defineMessages({
 });
 
 export function useStatusMenuActions({
-  status,
+  statusId,
   reblogStatus,
   contextType,
   withDismiss = false,
 }: {
-  status: Omit<AccountStatusShape, 'reblog'>;
+  statusId: string;
   reblogStatus: AccountStatusShape | null;
   withDismiss?: boolean;
   contextType?: StatusContextType;
 }) {
-  const account = status.account;
+  const status = useAccountStatus(statusId);
   const { permissions } = useIdentity();
-  const relationship = useRelationship(account.id);
+  const relationship = useRelationship(status?.account.id);
   const reblogAccountRelationship = useRelationship(reblogStatus?.account.id);
   const intl = useIntl();
   const dispatch = useAppDispatch();
 
   const conditions = useAppSelector((state) =>
-    selectStatusConditions(state, status.id),
+    selectStatusConditions(state, statusId),
   );
   const interactions = useAppSelector((state) =>
-    selectStatusInteractionsAllowed(state, status.id),
+    selectStatusInteractionsAllowed(state, statusId),
   );
   const statusInteractionFactory = useStatusInteractionFactory(
-    status.id,
+    statusId,
     contextType,
   );
 
-  return useMemo(
-    () =>
-      getMenuItems({
-        status,
-        reblogStatus,
-        conditions,
-        interactions,
-        onStatusInteraction: statusInteractionFactory,
-        withDismiss,
-        permissions,
-        intl,
-        relationship,
-        reblogAccountRelationship,
-        contextType,
-        dispatch,
-      }),
-    [
+  return useMemo(() => {
+    if (!status) return [];
+    return getMenuItems({
       status,
       reblogStatus,
       conditions,
       interactions,
-      statusInteractionFactory,
+      onStatusInteraction: statusInteractionFactory,
       withDismiss,
       permissions,
       intl,
@@ -687,8 +680,21 @@ export function useStatusMenuActions({
       reblogAccountRelationship,
       contextType,
       dispatch,
-    ],
-  );
+    });
+  }, [
+    status,
+    reblogStatus,
+    conditions,
+    interactions,
+    statusInteractionFactory,
+    withDismiss,
+    permissions,
+    intl,
+    relationship,
+    reblogAccountRelationship,
+    contextType,
+    dispatch,
+  ]);
 }
 
 interface MenuItemsParams {

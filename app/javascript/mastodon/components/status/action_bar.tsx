@@ -10,9 +10,8 @@ import { statusInteraction } from '@/mastodon/actions/interactions';
 import { fetchStatus } from '@/mastodon/actions/statuses';
 import { useCurrentAccountId } from '@/mastodon/hooks/useAccountId';
 import { useDismissible } from '@/mastodon/hooks/useDismissible';
-import { useAccountStatus } from '@/mastodon/hooks/useStatus';
 import { quickBoosting } from '@/mastodon/initial_state';
-import type { AccountStatusShape } from '@/mastodon/models/status';
+import type { StatusShape } from '@/mastodon/models/status';
 import {
   useAppDispatch,
   useAppSelector,
@@ -71,7 +70,8 @@ const StatusActionControls: React.FC<StatusActionBarProps> = ({
   withDismiss,
   withCounters,
 }) => {
-  const status = useAccountStatus(statusId);
+  const { status, reply, boost, quote, like, bookmark } =
+    useStatusIcons(statusId);
   const { contextType } = useStatusContext();
   const statusUrl = status?.url ?? status?.uri;
 
@@ -93,8 +93,6 @@ const StatusActionControls: React.FC<StatusActionBarProps> = ({
       dispatch(statusInteraction({ statusId, intent: 'copy', contextType }));
     }
   }, [contextType, dispatch, statusId, statusUrl]);
-
-  const { reply, boost, quote, like, bookmark } = useStatusIcons(statusId);
 
   const currentAccountId = useCurrentAccountId();
 
@@ -291,7 +289,7 @@ export const StatusReblogButton: React.FC<
 };
 
 const StatusActionMenu: React.FC<{
-  status: AccountStatusShape;
+  status: Pick<StatusShape, 'id' | 'quote' | 'quote_approval'>;
   reblogId: string | undefined;
   withDismiss?: boolean;
 }> = ({ status, reblogId, withDismiss }) => {
@@ -330,7 +328,7 @@ const StatusActionMenu: React.FC<{
 
       <MenuList placement='top-end'>
         <StatusMenuItems
-          status={status}
+          statusId={status.id}
           reblogId={reblogId}
           contextType={contextType}
           withDismiss={withDismiss}

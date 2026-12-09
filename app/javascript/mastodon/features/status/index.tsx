@@ -182,7 +182,8 @@ export const StatusPage: React.FC = () => {
   const accountName = account.display_name || account.username;
   const searchText = getStatusSearchText(status);
   const titleText =
-    searchText && (searchText.length > 30 ? `${searchText.slice(0, 30)}…` : searchText);
+    searchText &&
+    (searchText.length > 30 ? `${searchText.slice(0, 30)}…` : searchText);
 
   const pageTitle = titleText
     ? `${accountName}: "${titleText}"`
@@ -230,7 +231,7 @@ export const StatusPage: React.FC = () => {
                 />
               }
             >
-              <StatusMenuItems status={status} contextType='detailed' />
+              <StatusMenuItems statusId={status.id} contextType='detailed' />
             </ColumnSettingsMenu>
           </>
         }
