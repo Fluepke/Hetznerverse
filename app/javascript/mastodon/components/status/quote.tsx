@@ -113,7 +113,7 @@ export const QuotedStatus: React.FC<{
 }> = ({ id, clamp, onDelete, disableOpen = false }) => {
   const status = useAppSelector((state) => selectAccountStatus(state, id));
   const { contextType, variant } = useStatusContext();
-  const lazyAvatar = variant === 'feed';
+  const lazyAvatar = variant !== 'page';
 
   const { onOpenClick } = useStatusNavigation({
     status,

@@ -306,14 +306,14 @@ export const Status = memo(function Status({
             status={status}
             reblogId={parent?.id}
             showThread={showThread}
-            lazyAvatar={variant === 'feed'}
+            lazyAvatar={variant !== 'page'}
           />
         )}
 
         <StatusHeader
           status={status}
           featured={featured}
-          lazyAvatar={variant === 'feed'}
+          lazyAvatar={variant !== 'page'}
         />
 
         <div
