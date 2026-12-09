@@ -4,6 +4,7 @@ import {
   useCallback,
   useId,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 
@@ -127,8 +128,15 @@ export const Menu: React.FC<MenuProps> = ({
   const id = useId();
   const triggerId = `${id}-trigger`;
   const listId = `${id}-list`;
-  const [triggerElement, setTriggerElement] =
-    useState<HTMLButtonElement | null>(null);
+  const triggerElement = useRef<HTMLButtonElement | null>(null);
+  const wantsOpen = useRef(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [reference, setReference] = useState<HTMLButtonElement | null>(null);
+  const setTriggerElement = useCallback((element: HTMLButtonElement | null) => {
+    triggerElement.current = element;
+    // Closed menus need the node only when an event opens them.
+    if (wantsOpen.current) setReference(element);
+  }, []);
   const [listElement, setListElement] = useState<HTMLDivElement | null>(null);
 
   const mountListElement = useCallback(
@@ -144,13 +152,13 @@ export const Menu: React.FC<MenuProps> = ({
     [noFocus, type],
   );
 
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-
   const openMenu = useCallback(
     (e?: React.MouseEvent) => {
       const shouldOpen = onOpen?.(e);
       if (shouldOpen === false) return;
 
+      wantsOpen.current = true;
+      setReference(triggerElement.current);
       setIsMenuOpen(true);
     },
     [onOpen],
@@ -161,12 +169,14 @@ export const Menu: React.FC<MenuProps> = ({
       const shouldClose = onClose?.(e);
       if (shouldClose === false) return;
 
+      wantsOpen.current = false;
       setIsMenuOpen(false);
+      setReference(null);
       if (listElement?.contains(document.activeElement)) {
-        triggerElement?.focus();
+        triggerElement.current?.focus();
       }
     },
-    [listElement, triggerElement, onClose],
+    [listElement, onClose],
   );
 
   const toggleMenu = isMenuOpen ? closeMenu : openMenu;
@@ -238,7 +248,7 @@ export const Menu: React.FC<MenuProps> = ({
       openMenu,
       closeMenu,
       toggleMenu,
-      reference: triggerElement,
+      reference,
       popover: listElement,
     };
 
@@ -274,7 +284,8 @@ export const Menu: React.FC<MenuProps> = ({
     openMenu,
     closeMenu,
     toggleMenu,
-    triggerElement,
+    reference,
+    setTriggerElement,
     listElement,
     type,
     triggerId,
@@ -355,6 +366,7 @@ export const MenuList = <As extends React.ElementType = 'div'>({
   ...props
 }: MenuListProps<As>) => {
   const { popover, menuListProps, type } = useMenuContext();
+  if (!popover.isMenuOpen) return null;
 
   return (
     <PopoverMenuCard
