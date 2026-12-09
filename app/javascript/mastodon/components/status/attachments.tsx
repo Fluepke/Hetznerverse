@@ -12,6 +12,7 @@ import { FormattedMessage } from 'react-intl';
 
 import classNames from 'classnames';
 
+import { weakMapMemoize } from '@reduxjs/toolkit';
 import { fromJS } from 'immutable';
 
 import { EyeSlashIcon } from '@phosphor-icons/react';
@@ -30,7 +31,12 @@ import type {
 import { isMediaAttachmentOfType } from '@/mastodon/models/status';
 import { selectMediaFilters } from '@/mastodon/selectors/filters';
 import { selectPictureInPicture } from '@/mastodon/selectors/statuses';
-import { useAppDispatch, useAppSelector } from '@/mastodon/store';
+import type { RootState } from '@/mastodon/store';
+import {
+  createAppSelector,
+  useAppDispatch,
+  useAppSelector,
+} from '@/mastodon/store';
 import { compareUrls } from '@/mastodon/utils/compare_urls';
 
 import { Button, IconButton } from '../button';
@@ -45,6 +51,7 @@ import { useStatusContext } from './hooks';
 import { LinkCard } from './link';
 import { PictureInPicturePlaceholder } from './picture_in_picture_placeholder';
 import mainClasses from './styles.module.scss';
+import type { StatusContextType } from './types';
 
 export const StatusAttachments: React.FC<{
   statusId: string;
@@ -68,7 +75,7 @@ export const StatusAttachmentContent: React.FC<{
           sensitive={status.sensitive}
           language={status.translation?.language ?? status.language}
           attachment={attachment}
-          restAttachments={status.media_attachments.slice(1)}
+          attachmentCount={status.media_attachments.length}
           defaultPosterUrl={status.account.avatar_static}
         />
       </div>
@@ -120,6 +127,34 @@ const MediaGallery = lazy<TMediaGallery>(
 const Audio = lazy(() => import('@/mastodon/features/audio'));
 const Video = lazy(() => import('@/mastodon/features/video'));
 
+const getGalleryAttachments = weakMapMemoize(
+  (statuses: RootState['statuses'], statusId: string) =>
+    statuses.getIn([statusId, 'media_attachments']) as
+      | Immutable.List<MediaAttachment>
+      | undefined,
+);
+
+const selectAttachmentPresentation = createAppSelector(
+  [
+    selectMediaFilters,
+    selectPictureInPicture,
+    (
+      state: RootState,
+      statusId: string,
+      _contextType: StatusContextType | undefined,
+      needsGallery: boolean,
+    ) =>
+      needsGallery
+        ? getGalleryAttachments(state.statuses, statusId)
+        : undefined,
+  ],
+  (mediaFilters, pictureInPicture, galleryAttachments) => ({
+    mediaFilters,
+    pictureInPicture,
+    galleryAttachments,
+  }),
+);
+
 const MediaAttachments: React.FC<{
   statusId: string;
   accountId: string;
@@ -127,7 +162,7 @@ const MediaAttachments: React.FC<{
   sensitive: boolean;
   language: string;
   attachment: MediaAttachmentShape;
-  restAttachments: MediaAttachmentShape[];
+  attachmentCount: number;
   defaultPosterUrl: string;
 }> = ({
   statusId,
@@ -137,23 +172,22 @@ const MediaAttachments: React.FC<{
   language,
   attachment,
   defaultPosterUrl,
-  restAttachments,
+  attachmentCount,
 }) => {
   const description =
     attachment.translation?.description ?? attachment.description;
 
-  const immutableAttachments = useAppSelector((state) => {
-    return state.statuses.getIn([
-      statusId,
-      'media_attachments',
-    ]) as Immutable.List<MediaAttachment>;
-  });
+  const isAudio = isMediaAttachmentOfType(attachment, 'audio');
+  const isVideo = isMediaAttachmentOfType(attachment, 'video');
   const { contextType, registerToggleSensitive } = useStatusContext();
-  const mediaFilters = useAppSelector((state) =>
-    selectMediaFilters(state, statusId, contextType),
-  );
-  const pictureInPicture = useAppSelector((state) =>
-    selectPictureInPicture(state, statusId),
+  const { mediaFilters, pictureInPicture, galleryAttachments } = useAppSelector(
+    (state) =>
+      selectAttachmentPresentation(
+        state,
+        statusId,
+        contextType,
+        !isAudio && !isVideo,
+      ),
   );
 
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -237,9 +271,8 @@ const MediaAttachments: React.FC<{
 
   let aspectRatio = '3 / 2';
   if (
-    (isMediaAttachmentOfType(attachment, 'image') &&
-      restAttachments.length === 0) ||
-    isMediaAttachmentOfType(attachment, 'video') ||
+    (isMediaAttachmentOfType(attachment, 'image') && attachmentCount === 1) ||
+    isVideo ||
     isMediaAttachmentOfType(attachment, 'gifv')
   ) {
     const width = attachment.meta?.original?.width;
@@ -247,7 +280,7 @@ const MediaAttachments: React.FC<{
     if (width && height) {
       aspectRatio = `${width} / ${height}`;
     }
-  } else if (isMediaAttachmentOfType(attachment, 'audio')) {
+  } else if (isAudio) {
     aspectRatio = '16 / 9';
   }
 
@@ -264,7 +297,7 @@ const MediaAttachments: React.FC<{
     wrapperRef,
   } satisfies Omit<MediaAttachmentWrapperProps, 'children'>;
 
-  if (isMediaAttachmentOfType(attachment, 'audio')) {
+  if (isAudio) {
     const { colors, original } = attachment.meta ?? {};
     return (
       <MediaAttachmentWrapper {...wrapperProps} type='audio'>
@@ -286,7 +319,7 @@ const MediaAttachments: React.FC<{
     );
   }
 
-  if (isMediaAttachmentOfType(attachment, 'video')) {
+  if (isVideo) {
     const original = attachment.meta?.original;
     return (
       <MediaAttachmentWrapper {...wrapperProps} type='video' aspectRatioForce>
@@ -308,11 +341,13 @@ const MediaAttachments: React.FC<{
     );
   }
 
-  const singleGalleryAspect = getSingleGalleryAspect(immutableAttachments);
+  if (!galleryAttachments) return null;
+
+  const singleGalleryAspect = getSingleGalleryAspect(galleryAttachments);
   const galleryPlaceholder = (
     <div
       aria-hidden
-      className={getMediaGalleryClass(immutableAttachments.size)}
+      className={getMediaGalleryClass(galleryAttachments.size)}
       style={{
         aspectRatio: singleGalleryAspect ? `${singleGalleryAspect}` : '3 / 2',
       }}
@@ -323,11 +358,11 @@ const MediaAttachments: React.FC<{
     <MediaAttachmentWrapper
       {...wrapperProps}
       type='gallery'
-      aspectRatioForce={restAttachments.length === 0}
+      aspectRatioForce={attachmentCount === 1}
       measurementFallback={galleryPlaceholder}
     >
       <MediaGallery
-        media={immutableAttachments}
+        media={galleryAttachments}
         lang={language}
         height={110}
         onOpenMedia={handleOpenMedia}
