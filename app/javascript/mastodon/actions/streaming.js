@@ -112,8 +112,6 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
       },
 
       onReceive(data) {
-        if (data.event !== 'update' && data.event !== 'status.update' && data.event !== 'delete' && data.event !== 'notification') scrollbar?.flush();
-
         switch (data.event) {
         case 'update': {
           // @ts-expect-error
@@ -145,23 +143,29 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
           break;
         }
         case 'notifications_merged': {
-          dispatch(refreshStaleNotificationGroups());
+          applyWhenScrollbarIdle(() => dispatch(refreshStaleNotificationGroups()));
           break;
         }
-        case 'conversation':
+        case 'conversation': {
           // @ts-expect-error
-          dispatch(updateConversations(JSON.parse(data.payload)));
+          const conversation = JSON.parse(data.payload);
+          applyWhenScrollbarIdle(() => dispatch(updateConversations(conversation)));
           break;
-        case 'announcement':
+        }
+        case 'announcement': {
           // @ts-expect-error
-          dispatch(updateAnnouncements(JSON.parse(data.payload)));
+          const announcement = JSON.parse(data.payload);
+          applyWhenScrollbarIdle(() => dispatch(updateAnnouncements(announcement)));
           break;
-        case 'announcement.reaction':
+        }
+        case 'announcement.reaction': {
           // @ts-expect-error
-          dispatch(updateAnnouncementsReaction(JSON.parse(data.payload)));
+          const reaction = JSON.parse(data.payload);
+          applyWhenScrollbarIdle(() => dispatch(updateAnnouncementsReaction(reaction)));
           break;
+        }
         case 'announcement.delete':
-          dispatch(deleteAnnouncement(data.payload));
+          applyWhenScrollbarIdle(() => dispatch(deleteAnnouncement(data.payload)));
           break;
         }
       },
