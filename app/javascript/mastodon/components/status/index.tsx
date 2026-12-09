@@ -213,6 +213,10 @@ export const Status = memo(function Status({
     const handler = toggleSensitive.current;
     return handler ? handler(event) : false;
   }, []);
+  const statusContext = useMemo(
+    () => ({ id, contextType, variant, registerToggleSensitive }),
+    [id, contextType, variant, registerToggleSensitive],
+  );
 
   if (!status) {
     return null; // loading state
@@ -245,14 +249,7 @@ export const Status = memo(function Status({
   }
 
   return (
-    <StatusContext.Provider
-      value={{
-        id,
-        contextType,
-        variant,
-        registerToggleSensitive,
-      }}
-    >
+    <StatusContext.Provider value={statusContext}>
       <StatusHotkeys
         {...hotkeysProps}
         onClick={onOpenClick}

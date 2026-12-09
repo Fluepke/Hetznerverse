@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 
 import { FormattedMessage, useIntl } from 'react-intl';
 
@@ -61,7 +61,7 @@ import { accountStatusLinkProps, statusLink } from './utils';
 
 type StatusQuoteProps = TQuotedStatus & { parentId: string };
 
-export const StatusQuote: React.FC<StatusQuoteProps> = (props) => {
+export const StatusQuote = memo(function StatusQuote(props: StatusQuoteProps) {
   const quoteError = useQuoteError(props);
 
   if (quoteError) {
@@ -80,7 +80,7 @@ export const StatusQuote: React.FC<StatusQuoteProps> = (props) => {
   }
 
   return <QuotedStatus id={quotedId} />;
-};
+});
 
 export const StatusQuotePending: React.FC = () => {
   const dispatch = useAppDispatch();
