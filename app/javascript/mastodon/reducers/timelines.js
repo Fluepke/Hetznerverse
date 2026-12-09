@@ -144,7 +144,11 @@ const expandNormalizedTimeline = (state, timeline, newIds, next, isPartial, isLo
 
         if (replacedIds.equals(insertedIds)) return oldIds;
 
-        const mergedIds = prefix.concat(insertedIds, suffix);
+        // A catch-up page can land at the front of a long timeline. Retain the
+        // existing tail instead of copying every old ID into a new list.
+        const mergedIds = prefix.isEmpty() && !suffix.isEmpty()
+          ? suffix.withMutations(ids => insertedIds.reverse().forEach(id => ids.unshift(id)))
+          : prefix.concat(insertedIds, suffix);
         if (indexedIds) indexedTimelineIds.set(mergedIds, indexedIds.union(insertedIds));
         return mergedIds;
       });
