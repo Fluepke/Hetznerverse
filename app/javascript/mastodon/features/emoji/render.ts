@@ -25,7 +25,13 @@ import {
 
 const log = emojiLogger('render');
 
-type TokenizedText = (string | EmojiState)[];
+type TokenizedText = readonly (string | Readonly<EmojiState>)[];
+
+const emojiCandidate = /:|[^\t\n\r -~]/;
+const tokenCache = new Map<string, TokenizedText>();
+const maxCachedTexts = 128;
+const maxCachedTextLength = 512;
+let tokenPattern: RegExp | undefined;
 
 /**
  * Tokenizes text into strings and emoji states.
@@ -33,13 +39,17 @@ type TokenizedText = (string | EmojiState)[];
  * @returns Array of strings and emoji states.
  */
 export function tokenizeText(text: string): TokenizedText {
-  if (!text.trim()) {
+  if (!emojiCandidate.test(text) || !text.trim()) {
     return [text];
   }
 
+  const cached = tokenCache.get(text);
+  if (cached) return cached;
+
   const tokens = [];
   let lastIndex = 0;
-  for (const match of text.matchAll(anyEmojiRegex())) {
+  // matchAll leaves the shared pattern's lastIndex at zero.
+  for (const match of text.matchAll((tokenPattern ??= anyEmojiRegex()))) {
     if (match.index > lastIndex) {
       tokens.push(text.slice(lastIndex, match.index));
     }
@@ -63,6 +73,13 @@ export function tokenizeText(text: string): TokenizedText {
   }
   if (lastIndex < text.length) {
     tokens.push(text.slice(lastIndex));
+  }
+  if (text.length <= maxCachedTextLength) {
+    if (tokenCache.size >= maxCachedTexts) {
+      const oldest = tokenCache.keys().next();
+      if (!oldest.done) tokenCache.delete(oldest.value);
+    }
+    tokenCache.set(text, tokens);
   }
   return tokens;
 }

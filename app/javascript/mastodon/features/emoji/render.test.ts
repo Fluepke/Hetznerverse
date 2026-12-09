@@ -16,6 +16,14 @@ describe('tokenizeText', () => {
     expect(tokenizeText('Hello')).toEqual(['Hello']);
   });
 
+  test('distinguishes plain ASCII from Unicode keycaps', () => {
+    expect(tokenizeText('1 # *\t\r\n')).toEqual(['1 # *\t\r\n']);
+    expect(tokenizeText('1 1️⃣')).toEqual([
+      '1 ',
+      { type: 'unicode', code: '1️⃣' },
+    ]);
+  });
+
   test('returns tokens for text with emoji', () => {
     expect(tokenizeText('Hello 😊 🇿🇼!!')).toEqual([
       'Hello ',
