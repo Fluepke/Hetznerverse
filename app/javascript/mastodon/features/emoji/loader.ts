@@ -75,9 +75,25 @@ async function importEmojiDataImpl(locale: Locale, shortcodes: boolean) {
   return localized;
 }
 
-export async function importCustomEmojiData() {
+let customImportQueue = Promise.resolve();
+
+const queueCustomEmojiImport = onceAsyncByArgs((force: boolean) => {
+  // A refresh following a conditional check must still fetch the full catalog.
+  const result = customImportQueue.then(() => fetchCustomEmojiData(force));
+  customImportQueue = result.then(
+    () => undefined,
+    () => undefined,
+  );
+  return result;
+});
+
+export function importCustomEmojiData(force = false) {
+  return queueCustomEmojiImport(force);
+}
+
+async function fetchCustomEmojiData(force: boolean) {
   const response = await fetchAndCheckEtag({
-    oldEtag: await loadCacheValue('custom'),
+    oldEtag: force ? undefined : await loadCacheValue('custom'),
     path: '/api/v1/custom_emojis',
   });
 
@@ -86,15 +102,12 @@ export async function importCustomEmojiData() {
   }
 
   const etag = response.headers.get('ETag');
-  if (etag) {
-    log('Custom emoji data fetched successfully, storing etag %s', etag);
-    await putCacheValue('custom', etag);
-  } else {
+  if (!etag) {
     log('No etag found in response for custom emoji data');
   }
 
   const emojis = (await response.json()) as CustomEmojiData[];
-  await putCustomEmojiData({ emojis, clear: true });
+  await putCustomEmojiData({ emojis, clear: true, etag });
   return emojis;
 }
 

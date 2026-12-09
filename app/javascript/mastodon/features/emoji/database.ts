@@ -125,22 +125,26 @@ export async function hasEmojiLocaleData(locale: Locale) {
 export async function putCustomEmojiData({
   emojis,
   clear = false,
+  etag,
 }: {
   emojis: ApiCustomEmojiJSON[];
   clear?: boolean;
+  etag?: string | null;
 }) {
   const db = await loadDB();
-  const trx = db.transaction('custom', 'readwrite');
+  const trx = db.transaction(['custom', 'etags'], 'readwrite');
+  const store = trx.objectStore('custom');
 
   // When importing from the API, clear everything first.
   if (clear) {
-    await trx.store.clear();
+    await store.clear();
     log('Cleared existing custom emojis in database');
   }
 
   await Promise.all(
-    emojis.map((emoji) => trx.store.put(transformCustomEmojiData(emoji))),
+    emojis.map((emoji) => store.put(transformCustomEmojiData(emoji))),
   );
+  if (etag) await trx.objectStore('etags').put(etag, 'custom');
   await trx.done;
 
   log('Imported %d custom emojis into database', emojis.length);
@@ -169,12 +173,6 @@ export async function loadCacheValue(key: CacheKey) {
 export async function putCacheValue(key: CacheKey, value: string) {
   const db = await loadDB();
   await db.put('etags', value, key);
-}
-
-export async function clearCache(key: CacheKey) {
-  const db = await loadDB();
-  await db.delete('etags', key);
-  log('Cleared cache for %s', key);
 }
 
 export async function loadEmojiByHexcode(

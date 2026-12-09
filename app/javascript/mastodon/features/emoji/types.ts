@@ -86,6 +86,7 @@ export type EmojiWorkerMessage =
   | {
       type: 'load';
       storeName: string;
+      force?: boolean;
     }
   | {
       type: 'done';

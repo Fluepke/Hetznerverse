@@ -1,5 +1,7 @@
 import debug from 'debug';
 
+import { onceAsyncByArgs } from '@/mastodon/utils/promises';
+
 import { EMOJI_DB_NAME_SHORTCODES, EMOJI_TYPE_CUSTOM } from './constants';
 import {
   importCustomEmojiData,
@@ -16,14 +18,14 @@ function handleMessage(event: MessageEvent<EmojiWorkerMessage>) {
   if (data.type === 'debug') {
     debug.enable(data.debugValue);
   } else if (data.type === 'load') {
-    void loadData(data.storeName);
+    void loadData(data.storeName, data.force ?? false);
   }
 }
 
-async function loadData(storeName: string) {
+const loadData = onceAsyncByArgs(async (storeName: string, force: boolean) => {
   let importCount: number | undefined;
   if (storeName === EMOJI_TYPE_CUSTOM) {
-    importCount = (await importCustomEmojiData())?.length;
+    importCount = (await importCustomEmojiData(force))?.length;
   } else if (storeName === EMOJI_DB_NAME_SHORTCODES) {
     importCount = (await importLegacyShortcodes())?.length;
   } else {
@@ -37,4 +39,4 @@ async function loadData(storeName: string) {
       importCount,
     } satisfies EmojiWorkerMessage);
   }
-}
+});

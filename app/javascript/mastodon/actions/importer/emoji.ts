@@ -18,7 +18,7 @@ export function importCustomEmojiGroups(groups: ApiCustomEmojiJSON[][]) {
 
 const checkCustomEmojiGroups = onceAsyncByArgs(
   async (shortcodeGroups: string[][]) => {
-    const { findStoredCustomEmojiShortcodes, clearCache } =
+    const { findStoredCustomEmojiShortcodes } =
       await import('@/mastodon/features/emoji/database');
 
     const existing = await findStoredCustomEmojiShortcodes(
@@ -34,10 +34,9 @@ const checkCustomEmojiGroups = onceAsyncByArgs(
           group.some((code) => !existing.has(code)),
       )
     ) {
-      await clearCache('custom');
       await loadCustomEmoji();
 
-      log('Custom emojis updated, reloaded cache and picker data.');
+      log('Requested a refresh of the custom emoji catalog.');
     }
   },
 );

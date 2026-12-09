@@ -16,7 +16,7 @@ import {
   findStoredCustomEmojiShortcodes,
   searchCustomEmojisByShortcodes,
 } from './database';
-import { importEmojiData } from './loader';
+import { importCustomEmojiData, importEmojiData } from './loader';
 
 function rawEmojiFactory(data: Partial<CompactEmoji> = {}): CompactEmoji {
   const factory = unicodeEmojiFactory();
@@ -132,6 +132,70 @@ describe('emoji database', () => {
         customEmojiFactory({ shortcode: 'emoji2', tokens: ['emoji2'] }),
       );
     });
+  });
+
+  test('shares simultaneous forced refreshes after a conditional check', async () => {
+    await putCustomEmojiData({
+      emojis: [customEmojiFactory({ shortcode: 'old' })],
+      etag: '"old"',
+    });
+    const emoji = customEmojiFactory({ shortcode: 'new' });
+    const { promise: conditional, resolve } = Promise.withResolvers<Response>();
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockReturnValueOnce(conditional)
+      .mockResolvedValueOnce(
+        Response.json([emoji], { headers: { ETag: '"new"' } }),
+      );
+    vi.stubGlobal('fetch', fetch);
+
+    const initial = importCustomEmojiData();
+    const refresh = importCustomEmojiData(true);
+    try {
+      expect(importCustomEmojiData(true)).toBe(refresh);
+      await vi.waitFor(() => {
+        expect(fetch).toHaveBeenCalledTimes(1);
+      });
+    } finally {
+      resolve(new Response(null, { status: 304 }));
+      await Promise.all([initial, refresh]);
+    }
+
+    expect(
+      fetch.mock.calls.map(([, init]) =>
+        new Headers(init?.headers).get('If-None-Match'),
+      ),
+    ).toEqual(['"old"', null]);
+    await expect(loadCacheValue('custom')).resolves.toBe('"new"');
+    await expect(
+      findStoredCustomEmojiShortcodes(['old', 'new']),
+    ).resolves.toEqual(new Set(['new']));
+  });
+
+  test('retains the ready catalog and can retry a failed refresh', async () => {
+    await putCustomEmojiData({
+      emojis: [customEmojiFactory({ shortcode: 'old' })],
+      etag: '"old"',
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(new Response(null, { status: 503 }))
+        .mockResolvedValueOnce(
+          Response.json([], { headers: { ETag: '"new"' } }),
+        ),
+    );
+
+    await expect(importCustomEmojiData(true)).rejects.toThrow(
+      'Failed to fetch emoji data',
+    );
+    await expect(loadCacheValue('custom')).resolves.toBe('"old"');
+    await expect(findStoredCustomEmojiShortcodes(['old'])).resolves.toEqual(
+      new Set(['old']),
+    );
+    await expect(importCustomEmojiData(true)).resolves.toEqual([]);
+    await expect(loadCacheValue('custom')).resolves.toBe('"new"');
   });
 
   test.each([0, 20])(

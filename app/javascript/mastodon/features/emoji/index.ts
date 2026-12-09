@@ -1,4 +1,5 @@
 import { initialState } from '@/mastodon/initial_state';
+import { onceAsyncByArgs } from '@/mastodon/utils/promises';
 
 import { EMOJI_DB_RELOAD_EVENT } from './constants';
 import { toSupportedLocale } from './locale';
@@ -105,16 +106,17 @@ async function fallbackLoad() {
 
 export async function loadCustomEmoji() {
   if (worker) {
-    messageWorker('custom');
-  } else {
-    const { importCustomEmojiData } = await import('./loader');
-    const emojis = await importCustomEmojiData();
-    if (emojis && emojis.length > 0) {
-      log('loaded %d custom emojis', emojis.length);
-    }
+    messageWorker({ type: 'load', storeName: 'custom', force: true });
+    return;
   }
-  await loadEmojisToStore();
+  await refreshCustomEmojiWithoutWorker();
 }
+
+const refreshCustomEmojiWithoutWorker = onceAsyncByArgs(async () => {
+  const { importCustomEmojiData } = await import('./loader');
+  await importCustomEmojiData(true);
+  await loadEmojisToStore();
+});
 
 function messageWorker(data: EmojiWorkerMessage | string) {
   if (!worker) {
