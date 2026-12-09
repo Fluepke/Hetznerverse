@@ -1,3 +1,5 @@
+import { useContext } from 'react';
+
 import { FormattedMessage } from 'react-intl';
 
 import {
@@ -22,6 +24,7 @@ import {
 } from '../card';
 import { DisplayName } from '../display_name';
 import { RelativeTimestamp } from '../relative_timestamp';
+import { MeasuringArticleContext } from '../scrollable_list/measurement_context';
 
 import classes from './attachments.module.scss';
 import { useStatusContext } from './hooks';
@@ -135,16 +138,19 @@ const LinkEmbedCard: React.FC<{
   lazyLoad: boolean;
 }> = ({ card, status, lazyLoad }) => {
   const [hidden, { onFalse: onShow }] = useToggle(status.sensitive);
+  const measuring = useContext(MeasuringArticleContext);
 
   if (hidden) {
     return (
       <div className={classes.cardMedia}>
         <div className={classes.cardMediaSpoiler}>
-          <Blurhash
-            hash={card.blurhash}
-            dummy={!useBlurhash}
-            lazyLoad={lazyLoad}
-          />
+          {!measuring && (
+            <Blurhash
+              hash={card.blurhash}
+              dummy={!useBlurhash}
+              lazyLoad={lazyLoad}
+            />
+          )}
 
           {!status.hidden && (
             <div data-interactive-post-content='true'>
@@ -169,6 +175,7 @@ const LinkEmbedCard: React.FC<{
         key={`${status.id}-${status.edited_at}`}
         card={card}
         lazyLoad={lazyLoad}
+        measurementOnly={measuring}
       />
     </div>
   );

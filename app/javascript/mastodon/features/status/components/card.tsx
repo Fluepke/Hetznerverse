@@ -57,6 +57,7 @@ interface CardProps {
   card: CardType | CardShape | null;
   sensitive?: boolean;
   lazyLoad?: boolean;
+  measurementOnly?: boolean;
 }
 
 const CardVideo: React.FC<{ card: CardShape }> = ({ card }) => {
@@ -82,6 +83,7 @@ export const Card: React.FC<CardProps> = ({
   card: rawCard,
   sensitive,
   lazyLoad = false,
+  measurementOnly = false,
 }) => {
   const card: CardShape | null = useMemo(
     () => (isMap(rawCard) ? (rawCard.toJS() as CardShape) : rawCard),
@@ -146,9 +148,12 @@ export const Card: React.FC<CardProps> = ({
   const needsPlaceholder = !revealed || !previewLoaded;
   const imageClassName = classNames(
     'status-card__image',
-    !revealed && 'status-card__image--placeholder',
+    (measurementOnly || !revealed) && 'status-card__image--placeholder',
   );
-  const canvas = hasBlurhash && needsPlaceholder && (
+  const imageStyle = measurementOnly
+    ? { aspectRatio: thumbnailStyle.aspectRatio }
+    : undefined;
+  const canvas = !measurementOnly && hasBlurhash && needsPlaceholder && (
     <Blurhash
       className='status-card__image-preview'
       hash={card.blurhash}
@@ -157,7 +162,7 @@ export const Card: React.FC<CardProps> = ({
   );
 
   const thumbnailDescription = card.image_description;
-  const thumbnail = (
+  const thumbnail = !measurementOnly && (
     <img
       key={card.image ?? ''}
       src={card.image ?? undefined}
@@ -205,7 +210,7 @@ export const Card: React.FC<CardProps> = ({
       embed = <CardVideo card={card} />;
     } else {
       embed = (
-        <div className={imageClassName}>
+        <div className={imageClassName} style={imageStyle}>
           {canvas}
           {thumbnail}
 
@@ -252,7 +257,7 @@ export const Card: React.FC<CardProps> = ({
     );
   } else if (card.image) {
     embed = (
-      <div className={imageClassName}>
+      <div className={imageClassName} style={imageStyle}>
         {canvas}
         {revealed ? undefined : spoilerButton}
         {thumbnail}
