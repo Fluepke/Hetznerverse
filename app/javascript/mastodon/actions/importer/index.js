@@ -66,6 +66,10 @@ export function importFetchedStatuses(statuses, options = {}) {
     const filters = new Map();
     const collections = new Map();
     const emojiGroups = [];
+    const accountBatches = options.accountBatches;
+    const leadingAccounts = accountBatches
+      ? prepareAccounts(accountBatches.before, emojiGroups)
+      : [];
 
     function processStatus(status) {
       if (!normalStatuses.has(status.id)) {
@@ -105,9 +109,15 @@ export function importFetchedStatuses(statuses, options = {}) {
 
     statuses.forEach(processStatus);
 
-    if (normalStatuses.size > 0) {
+    if (normalStatuses.size > 0 || leadingAccounts.length || accountBatches?.after.length) {
+      const statusAccounts = prepareAccounts(accounts.values(), emojiGroups);
+      // Keep successive versions of an account in their original import order.
+      const importedAccounts = accountBatches
+        ? leadingAccounts.concat(statusAccounts, prepareAccounts(accountBatches.after, emojiGroups))
+        : statusAccounts;
+
       const action = importStatusEntities({
-        accounts: prepareAccounts(accounts.values(), emojiGroups),
+        accounts: importedAccounts,
         filters: [...filters.values()],
         polls: [...polls.values()],
         statuses: [...normalStatuses.values()],

@@ -68,10 +68,8 @@ function getExcludedTypes(state: RootState) {
     : excludeAllTypesExcept(activeFilter);
 }
 
-function dispatchAssociatedRecords(
-  dispatch: AppDispatch,
+function collectAssociatedRecords(
   notifications: ApiNotificationGroupJSON[] | ApiNotificationJSON[],
-  options: { batch?: boolean } = {},
 ) {
   const fetchedAccounts: ApiAccountJSON[] = [];
   const fetchedStatuses: ApiStatusJSON[] = [];
@@ -95,6 +93,17 @@ function dispatchAssociatedRecords(
     }
   });
 
+  return { fetchedAccounts, fetchedStatuses, collections };
+}
+
+function dispatchAssociatedRecords(
+  dispatch: AppDispatch,
+  notifications: ApiNotificationJSON[],
+  options: { batch?: boolean } = {},
+) {
+  const { fetchedAccounts, fetchedStatuses, collections } =
+    collectAssociatedRecords(notifications);
+
   if (fetchedAccounts.length > 0)
     dispatch(importFetchedAccounts(fetchedAccounts, options));
 
@@ -112,10 +121,18 @@ function importNotificationResponse(
   dispatch: AppDispatch,
 ) {
   // The thunk's fulfilled action also notifies subscribers about the imports.
-  const options = { batch: true };
-  if (accounts.length > 0) dispatch(importFetchedAccounts(accounts, options));
-  dispatch(importFetchedStatuses(statuses, options));
-  dispatchAssociatedRecords(dispatch, notifications, options);
+  const { fetchedAccounts, fetchedStatuses, collections } =
+    collectAssociatedRecords(notifications);
+  dispatch(
+    importFetchedStatuses(statuses, {
+      batch: true,
+      accountBatches: { before: accounts, after: fetchedAccounts },
+    }),
+  );
+  if (fetchedStatuses.length > 0)
+    dispatch(importFetchedStatuses(fetchedStatuses, { batch: true }));
+  if (collections.length > 0)
+    void fetchAccountsForCollectionPreview(collections, dispatch);
 }
 
 function selectNotificationGroupedTypes(state: RootState) {
