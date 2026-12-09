@@ -23,7 +23,7 @@ export default class IntersectionObserverArticle extends Component {
 
   state = {
     isIntersecting: false,
-    isHidden: false, // set to true in requestIdleCallback to trigger un-render
+    isHidden: false, // The article can render a measured placeholder.
   };
 
   hideBatch = null;
@@ -104,8 +104,9 @@ export default class IntersectionObserverArticle extends Component {
       this.updateVisibility(entry);
     }
 
-    // A cached offscreen placeholder has no rendered content to measure.
-    if (entry.isIntersecting || !this.node.style.height) {
+    // Visible posts only need an idle task to persist their height.
+    // Offscreen posts need one if they still have content to measure.
+    if (entry.isIntersecting ? this.props.saveHeightKey : !this.node.style.height) {
       this.scheduleIntersectionUpdate();
     }
   };
@@ -119,6 +120,12 @@ export default class IntersectionObserverArticle extends Component {
 
   hideAfterLeaving = () => {
     this.hideBatch = null;
+    if (!this.props.saveHeightKey && this.measuredHeight > 0) {
+      // The observer already measured the content, and this column has no height cache to update.
+      this.setState({ isIntersecting: false, isHidden: true });
+      return;
+    }
+
     this.updateVisibility(this.entry);
     this.scheduleIntersectionUpdate();
   };
