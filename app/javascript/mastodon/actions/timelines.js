@@ -160,9 +160,17 @@ export function expandTimeline(timelineId, path, params = {}) {
         ? gapAfter : undefined;
 
       const applyPage = () => {
-        // The success action below notifies subscribers in the same turn.
-        dispatch(importFetchedStatuses(response.data, { batch: true }));
-        dispatch(expandTimelineSuccess(timelineId, response.data, next ? next.uri : null, response.status === 206, isLoadingRecent, isLoadingMore, isLoadingRecent && preferPendingItems, resolvedGapAfter));
+        dispatch(importFetchedStatuses(response.data, {
+          timelinePage: {
+            timeline: timelineId,
+            next: next?.uri ?? null,
+            partial: response.status === 206,
+            isLoadingRecent,
+            isLoadingMore,
+            usePendingItems: isLoadingRecent && preferPendingItems,
+            resolvedGapAfter,
+          },
+        }));
 
         if (timelineId === 'home' && !isLoadingMore && !isLoadingRecent) {
           const now = new Date();

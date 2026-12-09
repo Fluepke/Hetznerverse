@@ -12,6 +12,8 @@ import {
   showLoading,
 } from 'react-redux-loading-bar';
 
+import { importStatusEntities } from '../actions/importer/status_entities';
+
 type LoadingBarState = Record<string, number>;
 
 const startLoading = showLoading();
@@ -32,6 +34,11 @@ export const loadingBarReducer: Reducer<LoadingBarState> = (state, action) => {
       return reduceLoadingBar(state, startLoading) as LoadingBarState;
     if (action.type.endsWith('SUCCESS') || action.type.endsWith('FAIL'))
       return reduceLoadingBar(state, stopLoading) as LoadingBarState;
+  } else if (
+    importStatusEntities.match(action) &&
+    action.payload.timelinePage?.isLoadingMore
+  ) {
+    return reduceLoadingBar(state, stopLoading) as LoadingBarState;
   }
 
   // Keep the loading bar library's explicit scoped show, hide and reset actions.

@@ -259,6 +259,11 @@ export default function timelines(state = initialState, action) {
     return expandNormalizedTimeline(state, action.timeline, ids, action.next, action.partial, action.isLoadingRecent, action.usePendingItems, action.resolvedGapAfter);
   }
   case importStatusEntities.type: {
+    const page = action.payload.timelinePage;
+    if (page) {
+      return expandNormalizedTimeline(state, page.timeline, ImmutableList(page.statusIds), page.next, page.partial, page.isLoadingRecent, page.usePendingItems, page.resolvedGapAfter);
+    }
+
     const update = action.payload.timelineUpdate;
     return update ? updateTimeline(state, update.timeline, update.statusId, update.usePendingItems) : state;
   }

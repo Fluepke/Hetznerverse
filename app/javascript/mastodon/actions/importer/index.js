@@ -102,15 +102,21 @@ export function importFetchedStatuses(statuses, options = {}) {
 
     statuses.forEach(processStatus);
 
-    if (normalStatuses.size > 0) {
+    if (normalStatuses.size > 0 || options.timelinePage) {
       const action = importStatusEntities({
         accounts: prepareAccounts(accounts.values()),
         filters: [...filters.values()],
         polls: [...polls.values()],
         statuses: [...normalStatuses.values()],
+        ...(options.timelinePage && {
+          timelinePage: {
+            ...options.timelinePage,
+            statusIds: statuses.map(status => status.id),
+          },
+        }),
         ...(options.timelineUpdate && { timelineUpdate: options.timelineUpdate }),
       });
-      dispatch(options.batch ? { ...action, meta: { [SHOULD_AUTOBATCH]: true } } : action);
+      dispatch(options.batch && !options.timelinePage ? { ...action, meta: { [SHOULD_AUTOBATCH]: true } } : action);
     }
     fetchAccountsForCollectionPreview([...collections.values()], dispatch);
   };

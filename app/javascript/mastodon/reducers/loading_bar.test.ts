@@ -7,6 +7,8 @@ import {
   showLoading,
 } from 'react-redux-loading-bar';
 
+import { importStatusEntities } from '@/mastodon/actions/importer/status_entities';
+
 import { rootReducer } from './index';
 
 function setup() {
@@ -88,5 +90,41 @@ describe('loading bar reducer', () => {
 
     expect(store.getState().loadingBar.other).toBe(0);
     expect(counters).toEqual([0, 0, 0, 0]);
+  });
+
+  it('finishes pagination when the final page contains no posts', () => {
+    const { store, counters, reductions } = setup();
+    store.dispatch({
+      type: 'TIMELINE_EXPAND_REQUEST',
+      timeline: 'home',
+      skipLoading: false,
+    });
+    store.dispatch(
+      importStatusEntities({
+        accounts: [],
+        filters: [],
+        polls: [],
+        statuses: [],
+        timelinePage: {
+          timeline: 'home',
+          statusIds: [],
+          next: null,
+          partial: false,
+          isLoadingRecent: false,
+          isLoadingMore: true,
+          usePendingItems: false,
+        },
+      }),
+    );
+
+    expect(store.getState().timelines.get('home')?.get('isLoading')).toBe(
+      false,
+    );
+    expect(store.getState().timelines.get('home')?.get('hasMore')).toBe(false);
+    expect(counters).toEqual([1, 0]);
+    expect(reductions).toEqual([
+      'TIMELINE_EXPAND_REQUEST',
+      importStatusEntities.type,
+    ]);
   });
 });

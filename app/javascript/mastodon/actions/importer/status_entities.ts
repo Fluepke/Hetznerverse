@@ -10,6 +10,16 @@ export const importStatusEntities = createAction<{
   filters: ApiFilterJSON[];
   polls: Poll[];
   statuses: StatusShape[];
+  timelinePage?: {
+    timeline: string;
+    statusIds: string[];
+    next: string | null;
+    partial: boolean;
+    isLoadingRecent: boolean;
+    isLoadingMore: boolean;
+    usePendingItems: boolean;
+    resolvedGapAfter?: string;
+  };
   timelineUpdate?: {
     timeline: string;
     statusId: string;
