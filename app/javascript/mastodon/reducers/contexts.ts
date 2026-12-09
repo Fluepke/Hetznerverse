@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-dynamic-delete */
-import { createReducer } from '@reduxjs/toolkit';
+import { createReducer, original } from '@reduxjs/toolkit';
 import type { Draft } from '@reduxjs/toolkit';
 import type { List as ImmutableList } from 'immutable';
 
@@ -39,53 +39,65 @@ const initialState: State = {
   refreshing: {},
 };
 
-const addReply = (
+function insertReplyId(siblings: string[], id: string) {
+  const index = siblings.findLastIndex((sibling) => compareId(sibling, id) < 0);
+  siblings.splice(index + 1, 0, id);
+}
+
+function addReplies(
   state: Draft<State>,
-  { id, in_reply_to_id }: Pick<ApiStatusJSON, 'id' | 'in_reply_to_id'>,
-) => {
-  if (!in_reply_to_id) {
-    return;
+  replies: Pick<ApiStatusJSON, 'id' | 'in_reply_to_id'>[],
+) {
+  const addedByParent = new Map<string, string[]>();
+  for (const { id, in_reply_to_id } of replies) {
+    if (!in_reply_to_id || state.inReplyTos[id]) continue;
+
+    state.inReplyTos[id] = in_reply_to_id;
+    const added = addedByParent.get(in_reply_to_id);
+    if (added) added.push(id);
+    else addedByParent.set(in_reply_to_id, [id]);
   }
 
-  if (!state.inReplyTos[id]) {
-    const siblings = (state.replies[in_reply_to_id] ??= []);
-    const index = siblings.findLastIndex(
-      (sibling) => compareId(sibling, id) < 0,
-    );
-    siblings.splice(index + 1, 0, id);
-    state.inReplyTos[id] = in_reply_to_id;
+  for (const [parent, added] of addedByParent) {
+    const siblings = state.replies[parent];
+    if (!siblings?.length) {
+      state.replies[parent] = added.sort(compareId);
+    } else if (added.length === 1) {
+      insertReplyId(siblings, added[0] as string);
+    } else {
+      const merged = [...siblings];
+      if (
+        merged.every(
+          (id, index) =>
+            !index || compareId(merged[index - 1] as string, id) <= 0,
+        )
+      ) {
+        state.replies[parent] = merged.concat(added).sort(compareId);
+      } else {
+        // Live arrivals can leave siblings out of order. Preserve their order.
+        for (const id of added) insertReplyId(merged, id);
+        state.replies[parent] = merged;
+      }
+    }
   }
-};
+}
 
 const normalizeContext = (
   state: Draft<State>,
   id: string,
   { ancestors, descendants }: ApiContextJSON,
 ): void => {
-  ancestors.forEach((item) => {
-    addReply(state, item);
-  });
-
   // We know in_reply_to_id of statuses but `id` itself.
   // So we assume that the status of the id replies to last ancestors.
-  if (ancestors[0]) {
-    addReply(state, {
-      id,
-      in_reply_to_id: ancestors[ancestors.length - 1]?.id,
-    });
-  }
-
-  descendants.forEach((item) => {
-    addReply(state, item);
-  });
+  const parent = ancestors.at(-1);
+  const rootReply = parent ? [{ id, in_reply_to_id: parent.id }] : [];
+  addReplies(state, [...ancestors, ...rootReply, ...descendants]);
 };
 
 const applyPrefetchedReplies = (state: Draft<State>, statusId: string) => {
   const pendingReplies = state.pendingReplies[statusId];
   if (pendingReplies?.length) {
-    pendingReplies.forEach((item) => {
-      addReply(state, item);
-    });
+    addReplies(state, pendingReplies);
     delete state.pendingReplies[statusId];
   }
 };
@@ -95,12 +107,18 @@ const storePrefetchedReplies = (
   statusId: string,
   { descendants }: ApiContextJSON,
 ): void => {
+  const { replies } = original(state);
+  const knownByParent = new Map<string, Set<string>>();
   descendants.forEach(({ id, in_reply_to_id }) => {
     if (!in_reply_to_id) {
       return;
     }
-    const isNewReply = !state.replies[in_reply_to_id]?.includes(id);
-    if (isNewReply) {
+    let known = knownByParent.get(in_reply_to_id);
+    if (!known) {
+      known = new Set(replies[in_reply_to_id]);
+      knownByParent.set(in_reply_to_id, known);
+    }
+    if (!known.has(id)) {
       const pendingReplies = (state.pendingReplies[statusId] ??= []);
       pendingReplies.push({ id, in_reply_to_id });
     }
