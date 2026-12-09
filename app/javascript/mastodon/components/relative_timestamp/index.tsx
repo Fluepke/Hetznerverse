@@ -2,6 +2,7 @@ import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { FC } from 'react';
 
 import { useIntl } from 'react-intl';
+import type { IntlShape } from 'react-intl';
 
 import {
   formatTime,
@@ -20,6 +21,29 @@ const dateFormatOptions = {
   hour: '2-digit',
   minute: '2-digit',
 } as const;
+
+// Timeline posts remount when they scroll back into view.
+const timestampTitles = new WeakMap<IntlShape, Map<number, string>>();
+const timestampTitleLimit = 128;
+
+function formatTimestampTitle(intl: IntlShape, timestamp: number) {
+  let titles = timestampTitles.get(intl);
+  if (!titles) {
+    titles = new Map();
+    timestampTitles.set(intl, titles);
+  }
+
+  const cached = titles.get(timestamp);
+  if (cached !== undefined) return cached;
+
+  const title = intl.formatDate(timestamp, dateFormatOptions);
+  if (titles.size === timestampTitleLimit) {
+    const oldest = titles.keys().next();
+    if (!oldest.done) titles.delete(oldest.value);
+  }
+  titles.set(timestamp, title);
+  return title;
+}
 
 export const RelativeTimestamp: FC<
   {
@@ -103,7 +127,7 @@ export const RelativeTimestamp: FC<
     <time
       {...props}
       dateTime={timestamp}
-      title={measuring ? undefined : intl.formatDate(date, dateFormatOptions)}
+      title={measuring ? undefined : formatTimestampTitle(intl, ts)}
     >
       {relativeTime}
     </time>
