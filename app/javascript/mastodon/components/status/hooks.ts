@@ -340,13 +340,13 @@ const iconMessages = defineMessages({
 });
 
 const selectStatusToolbarData = createAppSelector(
-  [selectPlainStatus, selectStatusConditions, selectStatusInteractionsAllowed],
-  (status, conditions, interactions) => ({ status, conditions, interactions }),
+  [selectPlainStatus, selectStatusConditions],
+  (status, conditions) => ({ status, conditions }),
 );
 
 export function useStatusIcons(statusId: string) {
   const intl = useIntl();
-  const { status, conditions, interactions } = useAppSelector((state) =>
+  const { status, conditions } = useAppSelector((state) =>
     selectStatusToolbarData(state, statusId),
   );
   const interactionFactory = useStatusInteractionFactory(statusId);
@@ -359,7 +359,7 @@ export function useStatusIcons(statusId: string) {
     ),
     counter: status?.replies_count,
     action: interactionFactory('reply'),
-    disabled: interactions.reply,
+    disabled: conditions.isLoggedIn,
   };
 
   const boostState = boostItemState(conditions);
@@ -392,7 +392,7 @@ export function useStatusIcons(statusId: string) {
     counter: status?.favourites_count ?? 0,
     active: isLiked,
     action: interactionFactory('favourite'),
-    disabled: interactions.favourite,
+    disabled: conditions.isLoggedIn,
   };
 
   const isBookmarked = !!status?.bookmarked;
@@ -403,7 +403,7 @@ export function useStatusIcons(statusId: string) {
     ),
     active: isBookmarked,
     action: interactionFactory('bookmark'),
-    disabled: interactions.bookmark,
+    disabled: conditions.isLoggedIn,
   };
 
   return {
