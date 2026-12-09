@@ -19,6 +19,7 @@ import { whenMediaNearViewport } from 'mastodon/utils/media_viewport';
 
 import { autoPlayGif, displayMedia, useBlurhash } from '../initial_state';
 import { IconButton } from './button';
+import { getMediaGalleryClass, getSingleGalleryAspect } from './media_gallery_layout';
 import { EyeSlashIcon } from '@phosphor-icons/react';
 
 class Item extends PureComponent {
@@ -338,11 +339,6 @@ class MediaGallery extends PureComponent {
     });
   }
 
-  isFullSizeEligible() {
-    const { media } = this.props;
-    return media.size === 1 && media.getIn([0, 'meta', 'small', 'aspect']);
-  }
-
   render () {
     const { media, lang, sensitive, defaultWidth, autoplay, matchedFilters, showSpoilerButton, lazyLoad } = this.props;
     const { visible } = this.state;
@@ -351,25 +347,20 @@ class MediaGallery extends PureComponent {
 
     let children;
 
-    const style = {};
-
-    if (this.isFullSizeEligible()) {
-      style.aspectRatio = `${this.props.media.getIn([0, 'meta', 'small', 'aspect'])}`;
-    } else {
-      style.aspectRatio = '3 / 2';
-    }
+    const singleAspect = getSingleGalleryAspect(media);
+    const style = { aspectRatio: singleAspect ? `${singleAspect}` : '3 / 2' };
 
     const size     = media.size;
     const uncached = media.every(attachment => attachment.get('type') === 'unknown');
 
-    if (this.isFullSizeEligible()) {
+    if (singleAspect) {
       children = <Item standalone autoplay={autoplay} onClick={this.handleClick} attachment={media.get(0)} lang={lang} displayWidth={width} visible={visible} lazyLoad={lazyLoad} autoSizes={autoSizes} />;
     } else {
       children = media.map((attachment, i) => <Item key={attachment.get('id')} autoplay={autoplay} onClick={this.handleClick} attachment={attachment} index={i} lang={lang} size={size} displayWidth={width} visible={visible || uncached} lazyLoad={lazyLoad} autoSizes={autoSizes} />);
     }
 
     return (
-      <div className={`media-gallery media-gallery--layout-${size}`} style={style} ref={this.handleRef}>
+      <div className={getMediaGalleryClass(size)} style={style} ref={this.handleRef}>
         {children}
 
         {(!visible || uncached) && <SpoilerButton uncached={uncached} sensitive={sensitive} onClick={this.handleOpen} matchedFilters={matchedFilters} />}

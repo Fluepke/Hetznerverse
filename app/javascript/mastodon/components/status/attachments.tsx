@@ -2,6 +2,7 @@ import {
   lazy,
   Suspense,
   useCallback,
+  useContext,
   useEffect,
   useRef,
   useState,
@@ -32,6 +33,11 @@ import { useAppDispatch, useAppSelector } from '@/mastodon/store';
 import { compareUrls } from '@/mastodon/utils/compare_urls';
 
 import { Button, IconButton } from '../button';
+import {
+  getMediaGalleryClass,
+  getSingleGalleryAspect,
+} from '../media_gallery_layout';
+import { MeasuringArticleContext } from '../scrollable_list/measurement_context';
 
 import classes from './attachments.module.scss';
 import { useStatusContext } from './hooks';
@@ -299,11 +305,23 @@ const MediaAttachments: React.FC<{
     );
   }
 
+  const singleGalleryAspect = getSingleGalleryAspect(immutableAttachments);
+  const galleryPlaceholder = (
+    <div
+      aria-hidden
+      className={getMediaGalleryClass(immutableAttachments.size)}
+      style={{
+        aspectRatio: singleGalleryAspect ? `${singleGalleryAspect}` : '3 / 2',
+      }}
+    />
+  );
+
   return (
     <MediaAttachmentWrapper
       {...wrapperProps}
       type='gallery'
       aspectRatioForce={restAttachments.length === 0}
+      measurementFallback={galleryPlaceholder}
     >
       <MediaGallery
         media={immutableAttachments}
@@ -327,6 +345,7 @@ interface MediaAttachmentWrapperProps {
   aspectRatioForce?: boolean;
   mediaFilters: string[];
   wrapperRef: React.RefObject<HTMLDivElement | null>;
+  measurementFallback?: React.ReactNode;
 }
 
 const MediaAttachmentWrapper: React.FC<MediaAttachmentWrapperProps> = ({
@@ -339,7 +358,10 @@ const MediaAttachmentWrapper: React.FC<MediaAttachmentWrapperProps> = ({
   aspectRatioForce,
   mediaFilters,
   wrapperRef,
+  measurementFallback,
 }) => {
+  const deferGallery =
+    useContext(MeasuringArticleContext) && measurementFallback !== undefined;
   return (
     <div
       ref={wrapperRef}
@@ -350,7 +372,7 @@ const MediaAttachmentWrapper: React.FC<MediaAttachmentWrapperProps> = ({
       )}
       style={{ ['--aspect-ratio']: aspectRatio } as React.CSSProperties}
     >
-      {!visible && !statusHidden && (
+      {!deferGallery && !visible && !statusHidden && (
         <div
           className={classes.gallerySpoilerBox}
           data-interactive-post-content='true'
@@ -382,13 +404,21 @@ const MediaAttachmentWrapper: React.FC<MediaAttachmentWrapperProps> = ({
           mediaFilters.length > 0 && classes.galleryFilterBlur,
         )}
       >
-        <Suspense
-          fallback={<div className={`media-${type}`} style={{ aspectRatio }} />}
-        >
-          {children}
-        </Suspense>
+        {deferGallery ? (
+          measurementFallback
+        ) : (
+          <Suspense
+            fallback={
+              measurementFallback ?? (
+                <div className={`media-${type}`} style={{ aspectRatio }} />
+              )
+            }
+          >
+            {children}
+          </Suspense>
+        )}
 
-        {visible && !statusHidden && (
+        {!deferGallery && visible && !statusHidden && (
           <IconButton
             icon={EyeSlashIcon}
             className={classes.gallerySpoilerButton}
