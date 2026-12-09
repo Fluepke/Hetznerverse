@@ -1,5 +1,7 @@
 import { Map as ImmutableMap, fromJS } from 'immutable';
 
+import { isEqual } from 'lodash';
+
 import { timelineDelete } from 'mastodon/actions/timelines_typed';
 
 import { STATUS_IMPORT } from '../actions/importer';
@@ -33,7 +35,19 @@ import {
 } from '../actions/statuses';
 import { setStatusQuotePolicy } from '../actions/statuses_typed';
 
-const importStatus = (state, status) => state.set(status.id, fromJS(status));
+const repeatedStatusInputs = new WeakMap();
+
+const importStatus = (state, status) => {
+  const previous = state.get(status.id);
+  const previousInput = previous && repeatedStatusInputs.get(previous);
+  if (previousInput && isEqual(previousInput, status)) return state;
+
+  const record = fromJS(status);
+  // Keep snapshots only for posts we have encountered more than once.
+  // Local edits produce a different record and bypass this comparison.
+  if (previous) repeatedStatusInputs.set(record, status);
+  return state.set(status.id, record);
+};
 
 const importStatuses = (state, statuses) =>
   state.withMutations(mutable => statuses.forEach(status => importStatus(mutable, status)));
