@@ -9,7 +9,6 @@ import { Article } from './components';
 import { MeasuringArticleContext } from './measurement_context';
 
 const getArticleContents = weakMapMemoize((children, hidden) => children && cloneElement(children, { hidden }));
-const OFFSCREEN_GRACE_MS = 250;
 
 export default class IntersectionObserverArticle extends Component {
 
@@ -27,7 +26,7 @@ export default class IntersectionObserverArticle extends Component {
     isHidden: false, // set to true in requestIdleCallback to trigger un-render
   };
 
-  hideTimeout = null;
+  cancelHide = null;
 
   shouldComponentUpdate (nextProps, nextState) {
     const isUnrendered = !this.state.isIntersecting && (this.state.isHidden || !!this.props.cachedHeight);
@@ -81,26 +80,26 @@ export default class IntersectionObserverArticle extends Component {
   }
 
   componentWillUnmount () {
-    clearTimeout(this.hideTimeout);
+    this.cancelHide?.();
     const { intersectionObserverWrapper } = this.props;
     intersectionObserverWrapper.unobserve(this.node);
 
     this.componentMounted = false;
   }
 
-  handleIntersection = (entry) => {
+  handleIntersection = (entry, deferHide) => {
     const wasIntersecting = this.entry?.isIntersecting ?? false;
     this.entry = entry;
 
     if (wasIntersecting && !entry.isIntersecting) {
       // Avoid replacing a post with a placeholder during a quick reversal.
-      this.hideTimeout = setTimeout(this.hideAfterLeaving, OFFSCREEN_GRACE_MS);
+      this.cancelHide = deferHide(this.hideAfterLeaving);
       return;
     }
 
-    if (entry.isIntersecting && this.hideTimeout !== null) {
-      clearTimeout(this.hideTimeout);
-      this.hideTimeout = null;
+    if (entry.isIntersecting && this.cancelHide) {
+      this.cancelHide();
+      this.cancelHide = null;
     } else if (entry.isIntersecting !== wasIntersecting) {
       this.updateVisibility(entry);
     }
@@ -112,7 +111,7 @@ export default class IntersectionObserverArticle extends Component {
   };
 
   hideAfterLeaving = () => {
-    this.hideTimeout = null;
+    this.cancelHide = null;
     this.updateVisibility(this.entry);
     this.scheduleIntersectionUpdate();
   };

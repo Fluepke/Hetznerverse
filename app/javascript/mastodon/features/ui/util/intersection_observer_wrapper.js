@@ -5,17 +5,46 @@
 // instance by calling observe() multiple times."
 // https://developers.google.com/web/updates/2016/04/intersectionobserver
 
+const OFFSCREEN_GRACE_MS = 250;
+
 class IntersectionObserverWrapper {
 
   callbacks = new Map();
   observer = null;
   resizeObserver = null;
+  hideTimers = new Set();
 
   connect (options) {
     const onIntersection = (entries) => {
-      entries.forEach(entry => {
-        this.callbacks.get(entry.target)?.onIntersection(entry);
-      });
+      let deferredHides;
+      let timer = null;
+      const deferHide = (hide) => {
+        deferredHides ??= new Set();
+        deferredHides.add(hide);
+        return () => {
+          deferredHides.delete(hide);
+          if (timer !== null && deferredHides.size === 0) {
+            clearTimeout(timer);
+            this.hideTimers.delete(timer);
+            timer = null;
+          }
+        };
+      };
+
+      for (const entry of entries) {
+        this.callbacks.get(entry.target)?.onIntersection(entry, deferHide);
+      }
+
+      // Posts leaving in the same observer delivery share one grace-period timer.
+      if (deferredHides?.size > 0) {
+        timer = setTimeout(() => {
+          this.hideTimers.delete(timer);
+          timer = null;
+          for (const hide of deferredHides) hide();
+          deferredHides.clear();
+        }, OFFSCREEN_GRACE_MS);
+        this.hideTimers.add(timer);
+      }
     };
 
     this.observer = new IntersectionObserver(onIntersection, options);
@@ -65,6 +94,9 @@ class IntersectionObserverWrapper {
   }
 
   disconnect () {
+    for (const timer of this.hideTimers) clearTimeout(timer);
+    this.hideTimers.clear();
+
     if (this.observer) {
       this.callbacks.clear();
       this.observer.disconnect();
