@@ -1,4 +1,6 @@
-import { createReducer, current, isAnyOf } from '@reduxjs/toolkit';
+import { createReducer, current, isAnyOf, original } from '@reduxjs/toolkit';
+
+import { Set as ImmutableSet } from 'immutable';
 
 import {
   authorizeFollowRequestSuccess,
@@ -74,6 +76,34 @@ const initialState: NotificationGroupsState = {
   isTabVisible: true,
 };
 
+const notificationDeletionIndexes = new WeakMap<
+  NotificationGroupsState['groups'],
+  { statusIds: ImmutableSet<string>; hasAdjacentGaps: boolean }
+>();
+
+function getDeletionIndex(groups: NotificationGroupsState['groups']) {
+  const cached = notificationDeletionIndexes.get(groups);
+  if (cached) return cached;
+
+  let hasAdjacentGaps = false;
+  let previousWasGap = false;
+  const statusIds = ImmutableSet<string>().withMutations((ids) => {
+    for (const group of groups) {
+      if (group.type === 'gap') {
+        hasAdjacentGaps ||= previousWasGap;
+        previousWasGap = true;
+      } else {
+        previousWasGap = false;
+        if ('statusId' in group && typeof group.statusId === 'string')
+          ids.add(group.statusId);
+      }
+    }
+  });
+  const index = { statusIds, hasAdjacentGaps };
+  notificationDeletionIndexes.set(groups, index);
+  return index;
+}
+
 function filterNotificationsForAccounts(
   groups: NotificationGroupsState['groups'],
   accountIds: string[],
@@ -110,6 +140,10 @@ function filterNotificationsForStatus(
   groups: NotificationGroupsState['groups'],
   statusId: string,
 ) {
+  if (!groups.length) return groups;
+  const { statusIds, hasAdjacentGaps } = getDeletionIndex(groups);
+  if (!hasAdjacentGaps && !statusIds.has(statusId)) return groups;
+
   const remaining = groups.filter(
     (group) =>
       group.type === 'gap' ||
@@ -117,7 +151,11 @@ function filterNotificationsForStatus(
       group.statusId !== statusId,
   );
   mergeGaps(remaining);
-  return remaining.length === groups.length ? groups : remaining;
+  notificationDeletionIndexes.set(remaining, {
+    statusIds: statusIds.remove(statusId),
+    hasAdjacentGaps: false,
+  });
+  return remaining;
 }
 
 function removeNotificationsForAccounts(
@@ -141,9 +179,11 @@ function removeNotificationsForStatus(
   state: NotificationGroupsState,
   statusId: string,
 ) {
-  state.groups = filterNotificationsForStatus(state.groups, statusId);
+  // Use the immutable arrays as cache keys and avoid drafting every group.
+  const previous = original(state);
+  state.groups = filterNotificationsForStatus(previous.groups, statusId);
   state.pendingGroups = filterNotificationsForStatus(
-    state.pendingGroups,
+    previous.pendingGroups,
     statusId,
   );
 }
