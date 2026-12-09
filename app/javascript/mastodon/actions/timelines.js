@@ -1,3 +1,4 @@
+import { SHOULD_AUTOBATCH } from '@reduxjs/toolkit';
 import { Map as ImmutableMap, List as ImmutableList } from 'immutable';
 
 import api, { getLinks } from 'mastodon/api';
@@ -82,7 +83,7 @@ export function updateTimeline(timeline, status, options = {}) {
   };
 }
 
-export function deleteFromTimelines(id) {
+export function deleteFromTimelines(id, { batch = false } = {}) {
   return (dispatch, getState) => {
     const state = getState();
     const status = state.getIn(['statuses', id]);
@@ -90,7 +91,8 @@ export function deleteFromTimelines(id) {
     const references = state.get('timelineStatusFilters').boosts.get(id)?.toArray() ?? [];
     const reblogOf = status?.get('reblog', null) ?? null;
 
-    dispatch(timelineDelete({ statusId: id, accountId, references, reblogOf }));
+    const action = timelineDelete({ statusId: id, accountId, references, reblogOf });
+    dispatch(batch ? { ...action, meta: { [SHOULD_AUTOBATCH]: true } } : action);
   };
 }
 

@@ -113,7 +113,7 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
       },
 
       onReceive(data) {
-        if (data.event !== 'update' && data.event !== 'status.update') scrollbar?.flush();
+        if (data.event !== 'update' && data.event !== 'status.update' && data.event !== 'delete') scrollbar?.flush();
 
         switch (data.event) {
         case 'update': {
@@ -133,7 +133,7 @@ export const connectTimelineStream = (timelineId, channelName, params = {}, opti
           break;
         }
         case 'delete':
-          dispatch(deleteFromTimelines(data.payload));
+          applyWhenScrollbarIdle(() => dispatch(deleteFromTimelines(data.payload, { batch })));
           break;
         case 'notification': {
           // @ts-expect-error
