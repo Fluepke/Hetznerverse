@@ -19,6 +19,7 @@ import { LoadMore } from '../load_more';
 import { LoadPending } from '../load_pending';
 import { LoadingIndicator } from '../loading_indicator';
 import { Scrollable, ItemList } from './components';
+import IntersectionObserverArticle from './intersection_observer_article';
 
 const articleSelector = 'article[data-id]';
 
@@ -444,20 +445,22 @@ class ScrollableList extends PureComponent {
 
   getArticleElement = lruMemoize((saveHeightKey, cachedMediaWidth) => {
     const cloneChild = this.getArticleChild(cachedMediaWidth);
+    // Pinned feeds measure local placeholders without using the Redux height cache.
+    const FeedArticle = saveHeightKey ? IntersectionObserverArticleContainer : IntersectionObserverArticle;
     // Keep article props stable when other posts are inserted or removed.
     const articles = new WeakMap();
     return (child) => {
       let article = articles.get(child);
       if (!article) {
         article = (
-          <IntersectionObserverArticleContainer
+          <FeedArticle
             key={child.key}
             id={child.key}
             intersectionObserverWrapper={this.intersectionObserverWrapper}
             saveHeightKey={saveHeightKey}
           >
             {cloneChild(child)}
-          </IntersectionObserverArticleContainer>
+          </FeedArticle>
         );
         articles.set(child, article);
       }
