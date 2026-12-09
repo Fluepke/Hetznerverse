@@ -135,13 +135,15 @@ export const Card: React.FC<CardProps> = ({
 
   let embed;
 
-  const canvas = (
+  const needsPlaceholder = !revealed || !previewLoaded;
+  const imageClassName = classNames(
+    'status-card__image',
+    needsPlaceholder && 'status-card__image--placeholder',
+  );
+  const canvas = useBlurhash && card.blurhash && needsPlaceholder && (
     <Blurhash
-      className={classNames('status-card__image-preview', {
-        'status-card__image-preview--hidden': revealed && previewLoaded,
-      })}
+      className='status-card__image-preview'
       hash={card.blurhash}
-      dummy={!useBlurhash || (lazyLoad && revealed && previewLoaded)}
       lazyLoad={lazyLoad}
     />
   );
@@ -193,7 +195,7 @@ export const Card: React.FC<CardProps> = ({
       embed = <CardVideo card={card} />;
     } else {
       embed = (
-        <div className='status-card__image'>
+        <div className={imageClassName}>
           {canvas}
           {thumbnail}
 
@@ -240,7 +242,7 @@ export const Card: React.FC<CardProps> = ({
     );
   } else if (card.image) {
     embed = (
-      <div className='status-card__image'>
+      <div className={imageClassName}>
         {canvas}
         {revealed ? undefined : spoilerButton}
         {thumbnail}

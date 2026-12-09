@@ -2293,6 +2293,10 @@ a.status-card {
   background-position: center center;
 }
 
+.status-card__image--placeholder {
+  background-color: var(--color-bg-primary);
+}
+
 .status-card__image-preview {
   display: block;
   margin: 0;
@@ -2304,10 +2308,6 @@ a.status-card {
   inset-inline-start: 0;
   z-index: 0;
   background: var(--color-bg-primary);
-
-  &--hidden {
-    display: none;
-  }
 }
 
 .status-card.expanded {
