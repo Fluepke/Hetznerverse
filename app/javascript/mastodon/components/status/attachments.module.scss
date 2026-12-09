@@ -4,7 +4,18 @@
   position: relative;
   border-radius: var(--radius-4);
   overflow: hidden;
-  filter: blur(0); // Fixes issue in Chromium where the child blur radius is ignoring overflow: hidden.
+  isolation: isolate;
+
+  @supports (backdrop-filter: blur(20px)) {
+    // Keep clipping the backdrop while the content warning fades out.
+    transition: filter 0s var(--fade-time);
+
+    &.galleryWrapperConcealed {
+      // Chromium can paint the backdrop beyond the rounded corners without a filter here.
+      filter: blur(0);
+      transition-delay: 0s;
+    }
+  }
 
   :global(.media-gallery) {
     margin-top: 0;

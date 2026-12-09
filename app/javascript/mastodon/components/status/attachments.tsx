@@ -369,6 +369,7 @@ const MediaAttachmentWrapper: React.FC<MediaAttachmentWrapperProps> = ({
       className={classNames(
         classes.galleryWrapper,
         aspectRatioForce && classes.galleryWrapperAspectForce,
+        !visible && classes.galleryWrapperConcealed,
       )}
       style={{ ['--aspect-ratio']: aspectRatio } as React.CSSProperties}
     >
