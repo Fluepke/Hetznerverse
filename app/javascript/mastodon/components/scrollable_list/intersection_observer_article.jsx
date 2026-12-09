@@ -1,11 +1,15 @@
 import PropTypes from 'prop-types';
 import { cloneElement, Component } from 'react';
 
+import { weakMapMemoize } from '@reduxjs/toolkit';
+
 import getRectFromEntry from '../../features/ui/util/get_rect_from_entry';
 import scheduleIdleTask from '../../features/ui/util/schedule_idle_task';
 import { Article } from './components';
 
 const articleProps = ['id', 'index', 'setSize'];
+// Position changes update the article's ARIA metadata without changing its contents.
+const getArticleContents = weakMapMemoize((children, hidden) => children && cloneElement(children, { hidden }));
 
 export default class IntersectionObserverArticle extends Component {
 
@@ -139,14 +143,14 @@ export default class IntersectionObserverArticle extends Component {
           style={{ height, opacity: 0, overflow: 'hidden', overflowAnchor: 'none' }}
           data-id={id}
         >
-          {children && cloneElement(children, { hidden: true })}
+          {getArticleContents(children, true)}
         </Article>
       );
     }
 
     return (
       <Article ref={this.handleRef} aria-posinset={index + 1} aria-setsize={setSize} data-id={id}>
-        {children && cloneElement(children, { hidden: false })}
+        {getArticleContents(children, false)}
       </Article>
     );
   }

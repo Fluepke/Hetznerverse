@@ -141,20 +141,31 @@ class ScrollableList extends PureComponent {
   };
 
   getVisibleAnchorArticle () {
-    const children = this.listNode?.children;
-    if (!children?.length) return null;
+    if (!this.listNode?.childElementCount) return null;
+
+    const selector = 'article[data-id]';
+    const viewport = this.props.bindToDocument ? null : this.node.getBoundingClientRect();
+    const viewportTop = viewport?.top ?? 0;
+    const viewportBottom = viewport?.bottom ?? window.innerHeight;
+    const article = this.anchorArticle;
+
+    // Consecutive stream updates often leave the same post at the top of the
+    // viewport. Check both neighbors of the viewport edge before reusing it.
+    if (article?.parentElement === this.listNode) {
+      const top = article.getBoundingClientRect().top;
+      const previous = article.previousElementSibling;
+      if (top >= viewportTop && top < viewportBottom && previous?.matches(selector) &&
+          previous.getBoundingClientRect().top < viewportTop) return article;
+    }
 
     // Exclude the pending banner and loading controls from the ordered range.
-    const selector = 'article[data-id]';
+    const children = this.listNode.children;
     let first = 0;
     let last = children.length - 1;
     while (first <= last && !children[first].matches(selector)) first++;
     while (last >= first && !children[last].matches(selector)) last--;
     if (first > last) return null;
 
-    const viewport = this.props.bindToDocument ? null : this.node.getBoundingClientRect();
-    const viewportTop = viewport?.top ?? 0;
-    const viewportBottom = viewport?.bottom ?? window.innerHeight;
     let low = first;
     let high = last + 1;
     while (low < high) {
@@ -187,6 +198,7 @@ class ScrollableList extends PureComponent {
     }
 
     const article = this.getVisibleAnchorArticle();
+    this.anchorArticle = article;
 
     if (article) {
       return { article, top: article.offsetTop, scrollTop };
@@ -205,6 +217,8 @@ class ScrollableList extends PureComponent {
       const top = article.offsetTop;
       this.setScrollTop(snapshot.scrollTop + top - snapshot.top);
       this.keepAnchorThroughNextPaint(article, top);
+    } else if (this.anchorArticle?.parentElement !== this.listNode) {
+      this.anchorArticle = null;
     }
   }
 
