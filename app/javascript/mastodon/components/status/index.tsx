@@ -278,6 +278,7 @@ export const Status = memo(function Status({
             status={status}
             reblogId={parent?.id}
             showThread={showThread}
+            lazyAvatar={variant === 'feed'}
           />
         )}
 

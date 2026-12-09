@@ -109,7 +109,8 @@ export const QuotedStatus: React.FC<{
   disableOpen?: boolean;
 }> = ({ id, clamp, onDelete, disableOpen = false }) => {
   const status = useAppSelector((state) => selectAccountStatus(state, id));
-  const { contextType } = useStatusContext();
+  const { contextType, variant } = useStatusContext();
+  const lazyAvatar = variant === 'feed';
 
   const { onOpenClick } = useStatusHandlers({
     status,
@@ -142,10 +143,10 @@ export const QuotedStatus: React.FC<{
               tabIndex={-1}
               className={classes.accountLink}
             >
-              <Avatar account={status.account} />
+              <Avatar account={status.account} lazyLoad={lazyAvatar} />
             </Link>
           ) : (
-            <Avatar account={status.account} />
+            <Avatar account={status.account} lazyLoad={lazyAvatar} />
           )
         }
         afterContent={
@@ -182,7 +183,9 @@ export const QuotedStatus: React.FC<{
         <PrimaryCardLink as={Link} to={statusTo} tabIndex={-1} aria-hidden />
       )}
 
-      {!status.spoilerHtml && <QuotedStatusLink status={status} />}
+      {!status.spoilerHtml && (
+        <QuotedStatusLink status={status} lazyAvatar={lazyAvatar} />
+      )}
     </Card>
   );
 };
@@ -389,9 +392,10 @@ function useMediaDuration(duration: number | undefined) {
   }, [duration, hasFormatter]);
 }
 
-const QuotedStatusLink: React.FC<{ status: AccountStatusShape }> = ({
-  status,
-}) => {
+const QuotedStatusLink: React.FC<{
+  status: AccountStatusShape;
+  lazyAvatar: boolean;
+}> = ({ status, lazyAvatar }) => {
   const quotedPost = useAppSelector((state) =>
     selectAccountStatus(state, status.quote?.quoted_status),
   );
@@ -404,7 +408,7 @@ const QuotedStatusLink: React.FC<{ status: AccountStatusShape }> = ({
         to={`/@${quotedPost.account.acct}/${quotedPost.id}`}
         className={classes.nestedQuote}
       >
-        <Avatar account={quotedPost.account} />
+        <Avatar account={quotedPost.account} lazyLoad={lazyAvatar} />
         <FormattedMessage
           id='status.quote.nested.title'
           defaultMessage='Post from {author}'

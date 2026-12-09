@@ -24,7 +24,8 @@ export const StatusPrepend: React.FC<{
   status: ExpandedStatusShape;
   reblogId?: string;
   showThread?: boolean;
-}> = ({ status, showThread, reblogId }) => {
+  lazyAvatar?: boolean;
+}> = ({ status, showThread, reblogId, lazyAvatar }) => {
   if (
     !reblogId &&
     (!showThread || !status.in_reply_to_id) &&
@@ -35,7 +36,9 @@ export const StatusPrepend: React.FC<{
 
   return (
     <>
-      {!!reblogId && <StatusPrependReblog reblogId={reblogId} />}
+      {!!reblogId && (
+        <StatusPrependReblog reblogId={reblogId} lazyAvatar={lazyAvatar} />
+      )}
       {showThread &&
         !!status.in_reply_to_id &&
         !!status.in_reply_to_account_id && (
@@ -52,7 +55,10 @@ export const StatusPrepend: React.FC<{
   );
 };
 
-const StatusPrependReblog: React.FC<{ reblogId: string }> = ({ reblogId }) => {
+const StatusPrependReblog: React.FC<{
+  reblogId: string;
+  lazyAvatar?: boolean;
+}> = ({ reblogId, lazyAvatar }) => {
   const status = useAccountStatus(reblogId);
   if (!status) {
     return null;
@@ -75,7 +81,7 @@ const StatusPrependReblog: React.FC<{ reblogId: string }> = ({ reblogId }) => {
 
       <span className={classes.contents}>
         <Link {...accountLinkProps} role='presentation' tabIndex={-1}>
-          <Avatar account={account} />
+          <Avatar account={account} lazyLoad={lazyAvatar} />
         </Link>
         <FormattedMessage
           id='status.reblogged_by'
