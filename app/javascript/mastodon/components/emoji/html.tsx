@@ -21,6 +21,7 @@ export interface EmojiHTMLProps<
   onElement?: OnElementHandler<Arg>;
   onAttribute?: OnAttributeHandler<Arg>;
   extraArgs?: Arg;
+  skipEmptyEmojiContexts?: boolean;
 }
 
 export const EmojiHTML = <
@@ -33,22 +34,43 @@ export const EmojiHTML = <
   onElement,
   onAttribute,
   extraArgs,
+  skipEmptyEmojiContexts = false,
   children,
   ...props
 }: PolymorphicProps<EmojiHTMLProps<Arg>, As>) => {
-  const contents = useMemo(
-    () =>
-      htmlStringToComponents(
-        htmlString,
-        { onText: textToEmojis, onElement, onAttribute, extraArgs },
-        htmlFragment,
-      ),
-    [extraArgs, htmlFragment, htmlString, onAttribute, onElement],
-  );
+  const { contents, needsEmojiContexts } = useMemo(() => {
+    let hasEmoji = !skipEmptyEmojiContexts;
+    const contents = htmlStringToComponents(
+      htmlString,
+      {
+        onText: skipEmptyEmojiContexts
+          ? (text) => {
+              const parts = textToEmojis(text);
+              hasEmoji ||= parts.some((part) => typeof part !== 'string');
+              return parts;
+            }
+          : textToEmojis,
+        onElement,
+        onAttribute,
+        extraArgs,
+      },
+      htmlFragment,
+    );
+    return { contents, needsEmojiContexts: hasEmoji };
+  }, [
+    extraArgs,
+    htmlFragment,
+    htmlString,
+    onAttribute,
+    onElement,
+    skipEmptyEmojiContexts,
+  ]);
+  // Callers opt in only when their element handler cannot inject emojis.
+  const enableEmoji = needsEmojiContexts || children != null;
 
   return (
-    <CustomEmojiProvider emojis={extraEmojis}>
-      <AnimateEmojiProvider {...props}>
+    <CustomEmojiProvider emojis={enableEmoji ? extraEmojis : undefined}>
+      <AnimateEmojiProvider {...props} enabled={enableEmoji}>
         {contents}
 
         {children}

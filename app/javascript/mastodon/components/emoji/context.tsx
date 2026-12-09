@@ -27,6 +27,7 @@ export const AnimateEmojiContext = createContext<boolean | null>(null);
 // Polymorphic provider component
 type AnimateEmojiProviderProps = Required<PropsWithChildren> & {
   className?: string;
+  enabled?: boolean;
 };
 
 export const AnimateEmojiProvider = polymorphicForwardRef<
@@ -36,6 +37,7 @@ export const AnimateEmojiProvider = polymorphicForwardRef<
   (
     {
       children,
+      enabled = true,
       as: Wrapper = 'div',
       className,
       onMouseEnter,
@@ -65,11 +67,17 @@ export const AnimateEmojiProvider = polymorphicForwardRef<
       [onMouseLeave],
     );
 
-    // If there's a parent context or GIFs autoplay, we don't need handlers.
+    // Plain text needs no animation state in the context tree.
     const parentContext = useContext(AnimateEmojiContext);
-    if (parentContext !== null) {
+    if (!enabled || parentContext !== null) {
       return (
-        <Wrapper {...props} className={className} ref={ref}>
+        <Wrapper
+          {...props}
+          className={className}
+          onMouseEnter={enabled ? undefined : onMouseEnter}
+          onMouseLeave={enabled ? undefined : onMouseLeave}
+          ref={ref}
+        >
           {children}
         </Wrapper>
       );

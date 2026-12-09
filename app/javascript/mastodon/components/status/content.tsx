@@ -122,6 +122,7 @@ export const StatusContent: React.FC<
           htmlString={text}
           htmlFragment={htmlFragment}
           extraEmojis={status.emojis}
+          skipEmptyEmojiContexts
           {...htmlHandlers}
         />
       )}

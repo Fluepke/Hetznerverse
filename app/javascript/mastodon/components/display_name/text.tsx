@@ -7,6 +7,8 @@ import { EmojiHTML } from '../emoji/html';
 import type { DisplayNameProps } from './index';
 
 const hasMarkupOrEmoji = /[&:<]|[^\x20-\x7e]/;
+export const isPlainDisplayName = (html: string) =>
+  !hasMarkupOrEmoji.test(html);
 const displayNameFragments = new Map<string, DocumentFragment>();
 const displayNameFragmentLimit = 128;
 const displayNameFragmentMaxLength = 512;
@@ -36,7 +38,7 @@ export const DisplayNameText: FC<
   const html = account.display_name_html;
 
   // Printable ASCII without markup, entities, or shortcodes is safe to render as text.
-  if (children == null && !hasMarkupOrEmoji.test(html)) {
+  if (children == null && isPlainDisplayName(html)) {
     return <Wrapper {...props}>{html}</Wrapper>;
   }
 

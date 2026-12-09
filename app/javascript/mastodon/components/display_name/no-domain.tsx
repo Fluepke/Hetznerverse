@@ -6,7 +6,7 @@ import { AnimateEmojiProvider } from '../emoji/context';
 import { Skeleton } from '../skeleton';
 
 import type { DisplayNameProps } from './index';
-import { DisplayNameText } from './text';
+import { DisplayNameText, isPlainDisplayName } from './text';
 
 export const DisplayNameWithoutDomain: FC<
   Omit<DisplayNameProps, 'variant'> & ComponentPropsWithoutRef<'span'>
@@ -15,6 +15,10 @@ export const DisplayNameWithoutDomain: FC<
     <AnimateEmojiProvider
       {...props}
       as='span'
+      enabled={
+        children != null ||
+        (account != null && !isPlainDisplayName(account.display_name_html))
+      }
       className={classNames('display-name', className)}
     >
       <bdi>
