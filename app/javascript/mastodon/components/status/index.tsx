@@ -1,4 +1,4 @@
-import { memo, useCallback, useId, useMemo, useState } from 'react';
+import { memo, useCallback, useId, useMemo, useRef } from 'react';
 
 import classNames from 'classnames';
 
@@ -11,11 +11,7 @@ import { selectStatusLoadingState } from '@/mastodon/selectors/statuses';
 import { createAppSelector, useAppSelector } from '@/mastodon/store';
 import { parseHtmlFragment } from '@/mastodon/utils/html';
 
-import type {
-  HotkeyHandlerFunction,
-  HotkeyHandlerMap,
-  HotkeyName,
-} from '../hotkeys';
+import type { HotkeyHandlerFunction } from '../hotkeys';
 import { Hotkeys } from '../hotkeys';
 import { Poll } from '../poll';
 
@@ -182,13 +178,20 @@ export const Status = memo(function Status({
     onOpenClick,
   } = statusHandlers;
 
-  const [hotkeyHandlers, setHotkeyHandlers] = useState<HotkeyHandlerMap>({});
-  const registerHotkey = useCallback(
-    (hotkey: HotkeyName, handler: HotkeyHandlerFunction) => {
-      setHotkeyHandlers((prev) => ({ ...prev, [hotkey]: handler }));
+  const toggleSensitive = useRef<HotkeyHandlerFunction | null>(null);
+  const registerToggleSensitive = useCallback(
+    (handler: HotkeyHandlerFunction) => {
+      toggleSensitive.current = handler;
+      return () => {
+        if (toggleSensitive.current === handler) toggleSensitive.current = null;
+      };
     },
     [],
   );
+  const onToggleSensitive = useCallback((event: KeyboardEvent) => {
+    const handler = toggleSensitive.current;
+    return handler ? handler(event) : false;
+  }, []);
 
   if (!status) {
     return null; // loading state
@@ -200,7 +203,7 @@ export const Status = memo(function Status({
     unfocusable,
     'data-id': id,
     'data-variant': variant,
-    handlers: hotkeyHandlers,
+    onToggleSensitive,
   };
 
   const isHidden =
@@ -226,7 +229,7 @@ export const Status = memo(function Status({
         id,
         contextType,
         variant,
-        registerHotkeyCallback: registerHotkey,
+        registerToggleSensitive,
       }}
     >
       <StatusHotkeys
@@ -351,7 +354,7 @@ export const Status = memo(function Status({
 interface StatusHotkeysProps {
   children: React.ReactNode;
   statusHandlers: StatusHandlers;
-  handlers: HotkeyHandlerMap;
+  onToggleSensitive: HotkeyHandlerFunction;
   muted?: boolean;
   unfocusable?: boolean;
 }
@@ -361,7 +364,7 @@ const StatusHotkeys = ({
   statusHandlers: handlers,
   muted,
   unfocusable,
-  handlers: registeredHandlers,
+  onToggleSensitive,
   ...props
 }: StatusHotkeysProps & React.ComponentPropsWithoutRef<'article'>) => {
   if (muted) {
@@ -383,7 +386,7 @@ const StatusHotkeys = ({
         toggleHidden: handlers.onToggleHidden,
         openMedia: handlers.onOpenMedia,
         onTranslate: handlers.onTranslate,
-        ...registeredHandlers,
+        toggleSensitive: onToggleSensitive,
       }}
       focusable={!unfocusable}
     >

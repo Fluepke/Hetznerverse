@@ -58,7 +58,7 @@ import {
 import type { AppDispatch } from '@/mastodon/store';
 import type { OnElementHandler } from '@/mastodon/utils/html';
 
-import type { HotkeyHandlerFunction, HotkeyName } from '../hotkeys';
+import type { HotkeyHandlerFunction } from '../hotkeys';
 import { FOCUS_TARGET } from '../navigation_focus_target';
 
 import { boostItemState, quoteItemState } from './boost_button_utils';
@@ -79,10 +79,7 @@ export const StatusContext = createContext<{
   id?: string | null;
   contextType?: StatusContextType;
   variant?: StatusVariant;
-  registerHotkeyCallback?: (
-    hotkey: HotkeyName,
-    handler: HotkeyHandlerFunction,
-  ) => void;
+  registerToggleSensitive?: (handler: HotkeyHandlerFunction) => () => void;
 }>({});
 
 export function useStatusContext() {

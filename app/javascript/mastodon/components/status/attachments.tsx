@@ -148,7 +148,7 @@ const MediaAttachments: React.FC<{
       'media_attachments',
     ]) as Immutable.List<MediaAttachment>;
   });
-  const { contextType, registerHotkeyCallback } = useStatusContext();
+  const { contextType, registerToggleSensitive } = useStatusContext();
   const mediaFilters = useAppSelector((state) =>
     selectMediaFilters(state, statusId, contextType),
   );
@@ -175,9 +175,10 @@ const MediaAttachments: React.FC<{
     });
   }, []);
 
-  useEffect(() => {
-    registerHotkeyCallback?.('toggleSensitive', handleToggleMediaVisibility);
-  }, [handleToggleMediaVisibility, registerHotkeyCallback]);
+  useEffect(
+    () => registerToggleSensitive?.(handleToggleMediaVisibility),
+    [handleToggleMediaVisibility, registerToggleSensitive],
+  );
 
   const dispatch = useAppDispatch();
   const handleOpenMedia: OnOpenMediaCallback = useCallback(
