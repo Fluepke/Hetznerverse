@@ -193,13 +193,19 @@ class ScrollableList extends PureComponent {
 
     let low = first;
     let high = last + 1;
+    let anchorTop = viewportBottom;
     while (low < high) {
       const middle = Math.floor((low + high) / 2);
-      if (children[middle].getBoundingClientRect().top < viewportTop) low = middle + 1;
-      else high = middle;
+      const top = children[middle].getBoundingClientRect().top;
+      if (top < viewportTop) {
+        low = middle + 1;
+      } else {
+        high = middle;
+        anchorTop = top;
+      }
     }
 
-    if (low <= last && children[low].getBoundingClientRect().top < viewportBottom) {
+    if (anchorTop < viewportBottom) {
       return children[low];
     }
     return children[Math.max(first, low - 1)];
@@ -256,8 +262,6 @@ class ScrollableList extends PureComponent {
 
   keepAnchorThroughNextPaint (article, committedTop) {
     cancelAnimationFrame(this.anchorFrame);
-    cancelAnimationFrame(this.scrollCheckFrame);
-    clearTimeout(this.scrollCheckTask);
     let expectedScrollTop = this.getScrollTop();
     let top = committedTop;
     let framesLeft = 2;
@@ -287,6 +291,8 @@ class ScrollableList extends PureComponent {
 
   componentWillUnmount () {
     cancelAnimationFrame(this.anchorFrame);
+    cancelAnimationFrame(this.scrollCheckFrame);
+    clearTimeout(this.scrollCheckTask);
     this.handleScroll.cancel();
     this.detachScrollListener();
     this.detachIntersectionObserver();
