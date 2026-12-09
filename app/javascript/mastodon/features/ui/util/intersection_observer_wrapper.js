@@ -12,14 +12,22 @@ class IntersectionObserverWrapper {
   callbacks = new Map();
   observer = null;
   resizeObserver = null;
+  intersecting = null;
   hideBatches = new Set();
 
-  connect (options) {
+  connect (options, trackIntersections) {
+    const intersecting = trackIntersections ? new Set() : null;
+    this.intersecting = intersecting;
     const onIntersection = (entries) => {
       const batch = { callbacks: null, timer: null };
 
       for (const entry of entries) {
-        this.callbacks.get(entry.target)?.onIntersection(entry, batch);
+        const callbacks = this.callbacks.get(entry.target);
+        if (!callbacks) continue;
+
+        if (entry.isIntersecting) intersecting?.add(entry.target);
+        else intersecting?.delete(entry.target);
+        callbacks.onIntersection(entry, batch);
       }
 
       // Posts leaving in the same observer delivery share one grace-period timer.
@@ -90,6 +98,7 @@ class IntersectionObserverWrapper {
 
   unobserve (node) {
     this.callbacks.delete(node);
+    this.intersecting?.delete(node);
     this.observer?.unobserve(node);
     this.resizeObserver?.unobserve(node);
   }
@@ -101,6 +110,7 @@ class IntersectionObserverWrapper {
       batch.callbacks.clear();
     }
     this.hideBatches.clear();
+    this.intersecting = null;
 
     if (this.observer) {
       this.callbacks.clear();

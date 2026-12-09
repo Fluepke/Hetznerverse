@@ -20,6 +20,8 @@ import { LoadPending } from '../load_pending';
 import { LoadingIndicator } from '../loading_indicator';
 import { Scrollable, ItemList } from './components';
 
+const articleSelector = 'article[data-id]';
+
 /**
  *
  * @param {import('mastodon/store').RootState} state
@@ -165,30 +167,59 @@ class ScrollableList extends PureComponent {
     this.setScrollTop(newScrollTop);
   };
 
+  getAnchorNear (article, viewportTop, viewportBottom) {
+    if (!article || article.parentElement !== this.listNode) return null;
+
+    const top = article.getBoundingClientRect().top;
+    if (top < viewportTop) {
+      const next = article.nextElementSibling;
+      if (next?.matches(articleSelector)) {
+        const nextTop = next.getBoundingClientRect().top;
+        if (nextTop >= viewportTop && nextTop < viewportBottom) return next;
+      }
+    } else if (top < viewportBottom) {
+      const previous = article.previousElementSibling;
+      if (previous?.matches(articleSelector) &&
+          previous.getBoundingClientRect().top < viewportTop) return article;
+    }
+
+    return null;
+  }
+
   getVisibleAnchorArticle () {
     if (!this.listNode?.childElementCount) return null;
-
-    const selector = 'article[data-id]';
     const viewport = this.props.bindToDocument ? null : this.node.getBoundingClientRect();
     const viewportTop = viewport?.top ?? 0;
     const viewportBottom = viewport?.bottom ?? window.innerHeight;
-    const article = this.anchorArticle;
 
-    // Consecutive stream updates often leave the same post at the top of the
-    // viewport. Check both neighbors of the viewport edge before reusing it.
-    if (article?.parentElement === this.listNode) {
-      const top = article.getBoundingClientRect().top;
-      const previous = article.previousElementSibling;
-      if (top >= viewportTop && top < viewportBottom && previous?.matches(selector) &&
-          previous.getBoundingClientRect().top < viewportTop) return article;
+    const cached = this.getAnchorNear(this.anchorArticle, viewportTop, viewportBottom);
+    if (cached) return cached;
+
+    // The observer can lag behind a scroll event. Use its first article as a
+    // hint, then check its live geometry before skipping the binary search.
+    const intersecting = this.intersectionObserverWrapper.intersecting;
+    if (intersecting?.size) {
+      let firstArticle;
+      let firstPosition = Infinity;
+      for (const article of intersecting) {
+        const position = this.articlePositions.get(article);
+        if (position < firstPosition) {
+          firstArticle = article;
+          firstPosition = position;
+        }
+      }
+      if (firstArticle !== this.anchorArticle) {
+        const observed = this.getAnchorNear(firstArticle, viewportTop, viewportBottom);
+        if (observed) return observed;
+      }
     }
 
     // Exclude the pending banner and loading controls from the ordered range.
     const children = this.listNode.children;
     let first = 0;
     let last = children.length - 1;
-    while (first <= last && !children[first].matches(selector)) first++;
-    while (last >= first && !children[last].matches(selector)) last--;
+    while (first <= last && !children[first].matches(articleSelector)) first++;
+    while (last >= first && !children[last].matches(articleSelector)) last--;
     if (first > last) return null;
 
     let low = first;
@@ -311,7 +342,7 @@ class ScrollableList extends PureComponent {
     };
 
     this.intersectionObserverWrapper
-      .connect(this.props.bindToDocument ? {} : nodeOptions);
+      .connect(this.props.bindToDocument ? {} : nodeOptions, this.props.bindToDocument);
   }
 
   detachIntersectionObserver () {
