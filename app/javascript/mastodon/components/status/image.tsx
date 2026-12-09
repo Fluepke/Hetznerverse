@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 
 import classNames from 'classnames';
 
@@ -125,20 +125,29 @@ const StatusImageContent: React.FC<
   }
 
   const autoSizes = lazyLoad && supportsAutoSizes;
-  const [width, setWidth] = useState(0);
-  const imgRef = useCallback((node: HTMLImageElement | null) => {
-    if (!node) return;
+  const needsMeasuredSize = !!srcSet && !autoSizes;
+  const previewUrl = attachment.preview_url;
+  const imgRef = useCallback(
+    (node: HTMLImageElement | null) => {
+      if (!node) return;
 
-    observeResize(node, ({ contentRect }) => {
-      const measuredWidth = Math.round(contentRect.width);
-      if (measuredWidth > 0) setWidth(measuredWidth);
-    });
-    return () => {
-      unobserveResize(node);
-    };
-  }, []);
-  const sizes = autoSizes ? 'auto' : width > 0 ? `${width}px` : undefined;
-  const readyForSource = !srcSet || !!sizes;
+      observeResize(node, ({ contentRect }) => {
+        const width = Math.round(contentRect.width);
+        if (width <= 0) return;
+
+        // The fallback owns these attributes. Supply sizes before sources so
+        // the browser can pick the right file without another React render.
+        const sizes = `${width}px`;
+        if (node.sizes !== sizes) node.sizes = sizes;
+        if (node.srcset !== srcSet) node.srcset = srcSet;
+        if (node.getAttribute('src') !== previewUrl) node.src = previewUrl;
+      });
+      return () => {
+        unobserveResize(node);
+      };
+    },
+    [previewUrl, srcSet],
+  );
 
   let x = 50;
   let y = 50;
@@ -154,15 +163,15 @@ const StatusImageContent: React.FC<
 
   const image = (
     <img
+      key={needsMeasuredSize ? 'measured' : 'native'}
       alt={alt}
-      // Wait for a measured fallback size so the browser can pick the right source.
-      src={readyForSource ? attachment.preview_url : undefined}
-      srcSet={readyForSource ? srcSet : undefined}
-      sizes={srcSet ? sizes : undefined}
+      src={needsMeasuredSize ? undefined : previewUrl}
+      srcSet={needsMeasuredSize ? undefined : srcSet}
+      sizes={srcSet && autoSizes ? 'auto' : undefined}
       loading={lazyLoad ? 'lazy' : undefined}
       style={{ objectPosition: `${x}% ${y}%` }}
       onLoad={onLoaded}
-      ref={srcSet && !autoSizes ? imgRef : undefined}
+      ref={needsMeasuredSize ? imgRef : undefined}
     />
   );
 
