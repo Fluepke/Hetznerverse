@@ -210,9 +210,9 @@ export function expandTimeline(timelineId, path, params = {}) {
       if (scrollbar?.held) {
         // Keep the response in order with any stream events queued during the drag.
         await new Promise((resolve, reject) => {
-          scrollbar.run(() => {
+          scrollbar.run((hasFollowingUpdate) => {
             try {
-              applyPage(true);
+              applyPage(hasFollowingUpdate);
               resolve();
             } catch (error) {
               reject(error);

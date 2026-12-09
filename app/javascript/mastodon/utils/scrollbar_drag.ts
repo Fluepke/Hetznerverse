@@ -11,6 +11,8 @@ interface DeferredDeletions {
   publish: (ids: string[]) => void;
 }
 
+type DeferredUpdate = (hasFollowingUpdate: boolean) => void;
+
 const homeScrollbarDrags = new WeakMap<
   GetState,
   ReturnType<typeof trackHomeScrollbarDrag>
@@ -69,15 +71,16 @@ function isHomeScrollbarPress({ target, clientX, clientY }: PointerEvent) {
 // press in the document gutter or a Home column's vertical scrollbar.
 export function trackHomeScrollbarDrag(getState: GetState) {
   const listeners = new AbortController();
-  const deferred: ((() => void) | DeferredPosts | DeferredDeletions)[] = [];
+  const deferred: (DeferredUpdate | DeferredPosts | DeferredDeletions)[] = [];
   let afterRelease: Set<() => void> | undefined;
   let drag: AbortController | undefined;
 
   function flush() {
     const callbacks = afterRelease;
     afterRelease = undefined;
-    for (const update of deferred.splice(0)) {
-      if (typeof update === 'function') update();
+    const updates = deferred.splice(0);
+    for (const [index, update] of updates.entries()) {
+      if (typeof update === 'function') update(index < updates.length - 1);
       else if ('statuses' in update) update.publish(update.statuses);
       else update.publish(update.ids);
     }
@@ -125,12 +128,12 @@ export function trackHomeScrollbarDrag(getState: GetState) {
     get held() {
       return drag !== undefined;
     },
-    run(update: () => void, onRelease?: () => void) {
+    run(update: DeferredUpdate, onRelease?: () => void) {
       if (drag) {
         deferred.push(update);
         if (onRelease) (afterRelease ??= new Set()).add(onRelease);
       } else {
-        update();
+        update(false);
       }
     },
     runPosts(status: ApiStatusJSON, publish: DeferredPosts['publish']) {
