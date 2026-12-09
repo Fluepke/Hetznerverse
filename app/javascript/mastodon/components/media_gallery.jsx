@@ -181,6 +181,7 @@ class Item extends PureComponent {
             srcSet={srcSet}
             sizes={sizes}
             loading={lazyLoad ? 'lazy' : undefined}
+            decoding={lazyLoad ? 'async' : undefined}
             alt={description}
             lang={lang}
             style={{ objectPosition: `${x}% ${y}%` }}

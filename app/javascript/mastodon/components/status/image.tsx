@@ -146,6 +146,7 @@ const StatusImageContent: React.FC<
       srcSet={srcSet}
       sizes={srcSet ? sizes : undefined}
       loading={lazyLoad ? 'lazy' : undefined}
+      decoding={lazyLoad ? 'async' : undefined}
       style={{ objectPosition: `${x}% ${y}%` }}
       onLoad={onLoaded}
       ref={srcSet && !autoSizes ? imgRef : undefined}
