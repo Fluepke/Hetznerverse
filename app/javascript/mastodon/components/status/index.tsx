@@ -281,7 +281,11 @@ export const Status = memo(function Status({
           />
         )}
 
-        <StatusHeader status={status} featured={featured} />
+        <StatusHeader
+          status={status}
+          featured={featured}
+          lazyAvatar={variant === 'feed'}
+        />
 
         <div
           className={classNames(

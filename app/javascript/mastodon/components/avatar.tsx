@@ -21,6 +21,7 @@ interface Props {
   style?: React.CSSProperties;
   inline?: boolean;
   animate?: boolean;
+  lazyLoad?: boolean;
   withLink?: boolean;
   counter?: number | string;
   counterBorderColor?: string;
@@ -31,6 +32,7 @@ export const Avatar: React.FC<Props> = ({
   account,
   alt = '',
   animate = autoPlayGif,
+  lazyLoad = false,
   size = 20,
   inline = false,
   withLink = false,
@@ -73,7 +75,13 @@ export const Avatar: React.FC<Props> = ({
       style={style}
     >
       {src && !error && (
-        <img src={src} alt={alt} onLoad={handleLoad} onError={handleError} />
+        <img
+          src={src}
+          alt={alt}
+          loading={lazyLoad ? 'lazy' : undefined}
+          onLoad={handleLoad}
+          onError={handleError}
+        />
       )}
 
       {counter && (

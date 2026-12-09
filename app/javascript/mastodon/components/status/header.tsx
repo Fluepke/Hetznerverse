@@ -31,12 +31,14 @@ interface StatusHeaderProps {
   >;
   className?: string;
   featured?: boolean;
+  lazyAvatar?: boolean;
 }
 
 export const StatusHeader: React.FC<StatusHeaderProps> = ({
   status,
   className,
   featured,
+  lazyAvatar,
 }) => {
   const account = status.account;
   const handle = useAccountHandle(account);
@@ -52,7 +54,7 @@ export const StatusHeader: React.FC<StatusHeaderProps> = ({
         tabIndex={-1}
         className={classes.avatar}
       >
-        <Avatar account={account} size={null} />
+        <Avatar account={account} size={null} lazyLoad={lazyAvatar} />
       </Link>
 
       <div className={classes.accountWrapper}>
