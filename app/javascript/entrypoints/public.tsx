@@ -19,6 +19,7 @@ import type { InitialState } from '@/mastodon/initial_state';
 import loadKeyboardExtensions from '@/mastodon/load_keyboard_extensions';
 import { loadLocale, getLocale } from '@/mastodon/locales';
 import { loadPolyfills } from '@/mastodon/polyfills';
+import { loadInertPolyfill } from '@/mastodon/polyfills/inert';
 import ready from '@/mastodon/ready';
 import { assetHost } from '@/mastodon/utils/config';
 import { getNestedProperty } from '@/mastodon/utils/objects';
@@ -196,8 +197,11 @@ async function loaded() {
   const reactComponents = document.querySelectorAll('[data-component]');
 
   if (reactComponents.length > 0) {
-    import('../mastodon/containers/media_container')
-      .then(({ default: MediaContainer }) => {
+    Promise.all([
+      import('../mastodon/containers/media_container'),
+      loadInertPolyfill(),
+    ])
+      .then(([{ default: MediaContainer }]) => {
         reactComponents.forEach((component) => {
           Array.from(component.children).forEach((child) => {
             component.removeChild(child);

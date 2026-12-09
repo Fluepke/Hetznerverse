@@ -10,6 +10,7 @@ import { Compose } from '@/mastodon/features/standalone/compose';
 import { initialState } from '@/mastodon/initial_state';
 import { IntlProvider } from '@/mastodon/locales';
 import { loadPolyfills } from '@/mastodon/polyfills';
+import { loadInertPolyfill } from '@/mastodon/polyfills/inert';
 import ready from '@/mastodon/ready';
 import { requestComposerFocus } from '@/mastodon/reducers/slices/composer';
 import { store } from '@/mastodon/store';
@@ -55,7 +56,7 @@ function main() {
   });
 }
 
-loadPolyfills()
+Promise.all([loadPolyfills(), loadInertPolyfill()])
   .then(main)
   .catch((error: unknown) => {
     console.error(error);

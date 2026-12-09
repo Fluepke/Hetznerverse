@@ -3,6 +3,7 @@ import { forceSingleColumn, getAccessToken, me } from 'mastodon/initial_state';
 import { loadLocale } from 'mastodon/locales';
 import main from 'mastodon/main';
 import { loadPolyfills } from 'mastodon/polyfills';
+import { loadInertPolyfill } from 'mastodon/polyfills/inert';
 
 import '../styles/fonts/inter-app.scss';
 
@@ -15,7 +16,7 @@ if (
   prefetchHomeTimeline();
 }
 
-Promise.all([loadPolyfills(), loadLocale()])
+Promise.all([loadPolyfills(), loadLocale(), loadInertPolyfill()])
   .then(main)
   .catch((e: unknown) => {
     console.error(e);
