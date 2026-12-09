@@ -39,6 +39,27 @@ const initialState: State = {
   refreshing: {},
 };
 
+const pendingReplyIndexes = new WeakMap<
+  State['pendingReplies'],
+  Map<string, Set<string>>
+>();
+
+function getPendingReplyRoots(pending: State['pendingReplies'], id: string) {
+  let index = pendingReplyIndexes.get(pending);
+  if (!index) {
+    index = new Map();
+    for (const [root, replies] of Object.entries(pending)) {
+      for (const { id } of replies) {
+        const roots = index.get(id);
+        if (roots) roots.add(root);
+        else index.set(id, new Set([root]));
+      }
+    }
+    pendingReplyIndexes.set(pending, index);
+  }
+  return index.get(id);
+}
+
 function insertReplyId(siblings: string[], id: string) {
   const index = siblings.findLastIndex((sibling) => compareId(sibling, id) < 0);
   siblings.splice(index + 1, 0, id);
@@ -126,30 +147,45 @@ const storePrefetchedReplies = (
 };
 
 const deleteFromContexts = (state: Draft<State>, ids: string[]): void => {
+  // A single deletion can read the original arrays without drafting siblings.
+  const source = ids.length === 1 ? original(state) : state;
   ids.forEach((id) => {
-    const inReplyToIdOfId = state.inReplyTos[id];
-    const repliesOfId = state.replies[id];
+    const inReplyToIdOfId = source.inReplyTos[id];
+    const repliesOfId = source.replies[id];
 
-    if (inReplyToIdOfId) {
-      const siblings = state.replies[inReplyToIdOfId];
+    if (inReplyToIdOfId !== undefined) {
+      const siblings = source.replies[inReplyToIdOfId];
 
       if (siblings) {
         state.replies[inReplyToIdOfId] = siblings.filter(
           (sibling) => sibling !== id,
         );
       }
+      delete state.inReplyTos[id];
     }
 
     if (repliesOfId) {
       repliesOfId.forEach((reply) => {
         delete state.inReplyTos[reply];
       });
+      delete state.replies[id];
     }
-
-    delete state.inReplyTos[id];
-    delete state.replies[id];
   });
 };
+
+function deletePendingReply(state: Draft<State>, id: string) {
+  const { pendingReplies } = original(state);
+  if (pendingReplies[id]) delete state.pendingReplies[id];
+
+  const roots = getPendingReplyRoots(pendingReplies, id);
+  if (!roots) return;
+  for (const root of roots) {
+    if (root === id) continue;
+    const replies = pendingReplies[root]?.filter((reply) => reply.id !== id);
+    if (replies?.length) state.pendingReplies[root] = replies;
+    else delete state.pendingReplies[root];
+  }
+}
 
 const filterContexts = (
   state: Draft<State>,
@@ -212,6 +248,7 @@ export const contextsReducer = createReducer(initialState, (builder) => {
     })
     .addCase(timelineDelete, (state, action) => {
       deleteFromContexts(state, [action.payload.statusId]);
+      deletePendingReply(state, action.payload.statusId);
     })
     .addCase(importStatusEntities, (state, action) => {
       const update = action.payload.timelineUpdate;
